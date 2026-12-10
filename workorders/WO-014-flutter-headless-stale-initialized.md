@@ -186,21 +186,31 @@ every later one hangs until its 60 s timeout. Afterwards every task finishes imm
 - The plugin has no Android unit tests. `flutter test` (`test/`) must still pass; it is unaffected.
 
 **On-device repro, on the real path.** Do not use the reporter's `postDelayed`, which moves `initialize()` outside
-`MethodChannel`'s catch. Use the Flutter example app, debug build:
-- Add a temporary, uncommitted `SystemClock.sleep(3000)` at the top of `MainActivity.onCreate`, before `super.onCreate`.
+`MethodChannel`'s catch. Use the Flutter example app, debug build. Run 2026-12-10; deterministic on both runs.
+- **The hook, temporary and never committed:** in the plugin's `_headlessCallbackDispatcher`
+  (`lib/background_fetch.dart`), just before `_headlessChannel.invokeMethod('initialized')`, block for 3 s with
+  `io.sleep(const Duration(seconds: 3))` (`import 'dart:io' as io;`). Add a `print` either side, to time it in logcat.
+  - **Why it works:** the headless isolate runs on the Android main thread (Flutter's merged platform/UI threads; its
+    `print` logs with the main thread's tid). The sleep holds the main thread, so the launch transaction queues
+    first, and `initialized`'s handler Runnable is posted behind it.
+  - **Not `SystemClock.sleep` in `MainActivity.onCreate`,** the protocol first written here. That sleep blocks the
+    headless isolate too, so the engine is destroyed before `initialized` is ever sent. Also, the example's manifest
+    launches `io.flutter.embedding.android.FlutterActivity`, so `MainActivity` is never instantiated.
 - Configure (`stopOnTerminate: false`, `enableHeadless: true`, headless task registered), then kill the process
   (`run-as <pkg> kill -9`; never `force-stop`, which cancels job 999).
-- Force job 999, and launch the app as soon as the SDK logs `💀 [HeadlessTask flutter_background_fetch]`.
-- INFERRED, not yet run: this makes the race near-deterministic. The `run()` post precedes the launch transaction, and
-  the headless isolate's boot (about 170 ms on the AVDs) finishes inside the sleep. So `initialized` queues behind the
-  launch and runs after the destroy, still inside `MethodChannel`'s catch.
+- **Stage 1:** force job 999. When logcat shows the dispatcher's first `print`, open the app
+  (`am start -n <pkg>/io.flutter.embedding.android.FlutterActivity`).
+- **Stage 2:** press Back, which destroys the Activity and sets headless mode (Home only stops it, and the fetch then
+  goes to the foreground client). Force job 999 again.
 
 **Expected results:**
 
 | Build | Stage 1, at launch | Then |
 |---|---|---|
-| Before, 2.0.1 | `Failed to handle method call` with the NPE, and the app stays up | Finish the Activity within 60 s: at the task's 60 s timeout, `FATAL EXCEPTION: main` from `HeadlessTask.run` |
-| After | The stale-engine warning, then `- finish: flutter_background_fetch`, and no 60 s timeout | Finish the Activity, then force job 999: `$ initialized`, the fetch is delivered and finished |
+| Before, 2.0.1 | `Failed to handle method call` with the NPE, and the app stays up | Back, then force job 999: `FATAL EXCEPTION: main` from `HeadlessTask.run` |
+| After | The stale-engine warning, then `- finish: flutter_background_fetch`, and no 60 s timeout | Back, then force job 999: `$ initialized`, the fetch is delivered and finished |
+
+The expected results match what was observed on 2026-12-10 (see the Log).
 
 **Per-change checks:**
 - **Change 2:** temporarily disable change 1's return, and rerun. Stage 2 must boot a fresh engine and deliver the task
@@ -214,7 +224,8 @@ every later one hangs until its 60 s timeout. Afterwards every task finishes imm
 **A lab guard for the race itself: not yet designed.** It would need:
 - a host action that launches the app mid-step (none found in the pack, which has `job`, `kill` and `force_stop`);
 - a condition on an SDK log line;
-- the sleep in the lab app's `MainActivity`.
+- a way to block the headless isolate before `initialized` in the lab app: the Test plan's hook lives in the plugin's
+  Dart, so the lab would need a build-time switch for it.
 
 If built, it is `labs/harness/scenarios/headless-open-during-boot.yaml` and carries WO-014. Chris's call whether it is
 worth it.
@@ -259,8 +270,8 @@ worth it.
 ## Verification
 
 - [x] D1 decided: (a), finish the stale task immediately
-- [ ] On-device, before and after, stage 1 and stage 2, as in the Test plan table
-- [ ] Change 2 (change 1 disabled) and change 3 checks
+- [x] On-device, before and after, stage 1 and stage 2, as in the Test plan table (Lab1, API 36, 2026-12-10)
+- [x] Change 2 (change 1 disabled) and change 3 checks (Lab1 and Lab2, API 36, 2026-12-10)
 - [x] `flutter test` passes (3/3, 2026-12-10)
 - [ ] Flutter Android lab regression green: `headless-kill`, `headless-activity-destroyed`, `restart-foreground-android`,
       `recreate-foreground-android`, `events-timeout-sdk`, `stop-on-terminate`
@@ -309,3 +320,39 @@ worth it.
     `git -C flutter/background_fetch fetch "$PWD/.claude/worktrees/triage-issue-418-2322fd/flutter/background_fetch" fix/WO-014-flutter-headless-stale-initialized:fix/WO-014-flutter-headless-stale-initialized`,
     or push it from here.
   - The parent's submodule pointer is not bumped. That is a separate commit, after the submodule merge is pushed.
+- 2026-12-10 — **On-device protocol run.** Flutter example, debug arm64, on the Lab1 and Lab2 AVDs (API 36).
+  - **Builds:** "before" is `5bfde11`'s `HeadlessTask.java`, "after" is `c9935b9`. Both share the temporary Dart hook.
+  - **Reversal, the repro protocol.** The planned `SystemClock.sleep` in `MainActivity.onCreate` did not reproduce
+    the race. The headless isolate runs on the main thread (its Dart `print` carries the main tid), so the sleep froze
+    Dart as well, and the engine was destroyed before `initialized` was sent. Nor is `MainActivity` launched: the
+    example's manifest names `io.flutter.embedding.android.FlutterActivity`.
+    - Replaced with a 3 s `dart:io` sleep in `_headlessCallbackDispatcher` before `initialized`. With it, the race
+      reproduces on every run. The Test plan has the new protocol.
+    - Stage 2 needs Back: Home leaves the Activity alive, and the fetch goes to the foreground client.
+  - **Before, 2.0.1:**
+    - Stage 1: `$ initialized` 359 ms after "destroying background isolate (main engine attaching)", then
+      `E MethodChannel#…/headless: Failed to handle method call`, with the NPE at `HeadlessTask.dispatch(HeadlessTask.java:129)`
+      ← `initialize(:105)` ← `onMethodCall(:89)` ← `DartMessenger.invokeHandler` ← `Handler.handleCallback`. The app
+      stays up.
+    - Stage 2: Back, force job 999, then `FATAL EXCEPTION: main`, the NPE at `HeadlessTask.dispatch(:129)` ←
+      `HeadlessTask.run(:110)` ← `Handler.handleCallback`. The process dies. This is #418's crash.
+  - **After, `c9935b9`:**
+    - Stage 1: `$ initialized`, then `[HeadlessTask] ignoring initialized from a destroyed background isolate:
+      flutter_background_fetch` and `- finish: flutter_background_fetch`. No NPE, and no `[BGTask] timeout` in the next
+      75 s.
+    - Stage 2: a fresh engine ("waiting for client to initialize"), `$ initialized`, then `Headless event received`,
+      then `- finish`. The same pid throughout.
+  - **Change 2 check (change 1's return disabled):** the stale `initialized` sets the flag, and its own `dispatch()`
+    finds no engine. It clears the flag and boots a fresh engine at once, which delivers the stale task. Stage 2 then
+    reaches that live engine. There is no crash and the pid is unchanged.
+    - The fresh engine starts in stage 1, not stage 2 as predicted, because the stale `initialize()` calls `dispatch()`
+      itself.
+    - It also shows why change 1 stays: without it, a second headless engine runs next to the UI engine and
+      re-delivers a task the open app's configure had already finished.
+  - **Change 3 check (no `registerHeadlessTask`, id `-1`; force job 999 twice, 8 s apart):**
+    - Before: the first job logs "Fatal: failed to find callback: -1" and `- finish`, then still logs "waiting for
+      client to initialize". The second job logs only "waiting", because the leftover engine holds it.
+    - After: each job logs "Fatal: failed to find callback: -1", then `- finish`, and never "waiting". No `[BGTask]
+      timeout` in the 70 s after.
+  - **All temporary hooks reverted.** The submodule is clean at `c9935b9`.
+  - **Still open:** the lab regression, parity follow-up, and the customer reply.
