@@ -273,10 +273,11 @@ worth it.
 - [x] On-device, before and after, stage 1 and stage 2, as in the Test plan table (Lab1, API 36, 2026-12-10)
 - [x] Change 2 (change 1 disabled) and change 3 checks (Lab1 and Lab2, API 36, 2026-12-10)
 - [x] `flutter test` passes (3/3, 2026-12-10)
-- [ ] Flutter Android lab regression green: `headless-kill`, `headless-activity-destroyed`, `restart-foreground-android`,
-      `recreate-foreground-android`, `events-timeout-sdk`, `stop-on-terminate`
+- [x] Flutter Android lab regression green: `headless-kill`, `headless-activity-destroyed`, `restart-foreground-android`,
+      `recreate-foreground-android`, `events-timeout-sdk`, `stop-on-terminate` (sweep 20261210-172531, FIX, plugin
+      `25d045b`, Lab1 and Lab2)
 - [x] Anchors: `// (WO-014)` at `initialize()`, `dispatch()` and `startBackgroundIsolate()`, and the CHANGELOG
-      `## Unreleased` `[Android]` entry with `(WO-014)` (uncommitted)
+      `## Unreleased` `[Android]` entry with `(WO-014)` (committed in `c9935b9`)
 - [ ] Platform parity as cited: iOS N/A; the other bridges N/A; bg-geo's re-arm handed to a bg-forge order
 - [ ] Customer issue replied to: the triage reply now, and a release note on #418 when it ships
 
@@ -356,3 +357,21 @@ worth it.
       timeout` in the 70 s after.
   - **All temporary hooks reverted.** The submodule is clean at `c9935b9`.
   - **Still open:** the lab regression, parity follow-up, and the customer reply.
+- 2026-12-10 — **Merged; lab regression green.**
+  - Chris merged the branch into `flutter_background_fetch` `master` (`25d045b`, pushed). The parent's pointer is
+    bumped to it (`5d90ea5`). The remote fix branch was deleted.
+  - **Sweep 20261210-172531:** variant FIX, native `4.1.1-master-399765c` (built in this worktree from `399765c`,
+    clean), plugin `25d045b` (clean), on Lab1 and Lab2. All six PASS: `headless-kill`, `headless-activity-destroyed`,
+    `restart-foreground-android`, `recreate-foreground-android`, `events-timeout-sdk`, `stop-on-terminate`.
+    - The measured values match the previous captures: `headlessLatencyMs` 174 on `headless-kill` (172 before).
+      `bootBroadcasts` moved between `-` and `BOOT_COMPLETED=1` on three scenarios; it expects any.
+    - Both headless scenarios take the plugin's `HeadlessTask` path ("waiting for client to initialize", then
+      `$ initialized`). None of the six logcats contains the fix's new lines ("ignoring initialized", "no dispatch
+      channel") or "failed to find callback": the change is silent when there is no race.
+    - None of these scenarios opens the app while the headless engine boots, so the race itself is covered only by
+      the on-device protocol above (the lab guard is not built, Test plan).
+  - **Reversal, the lab build.** The first sweep (20261210-172429) failed to build the Flutter lab app: Flutter 3.50
+    refuses AGP below 9.1.1 and Kotlin below 2.4.10, and the app had 9.1.0 and 2.4.0. It now has bg-forge's lab app
+    versions from `bb8aea070`: AGP 9.3.1, Kotlin 2.4.20 and Gradle 9.6.0. The change is in
+    `labs/platforms/flutter/app/android/`, outside this order's scope, and is not committed.
+  - **Still open:** the parity follow-up and the customer reply.
