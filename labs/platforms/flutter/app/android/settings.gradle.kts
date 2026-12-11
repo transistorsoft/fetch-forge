@@ -19,8 +19,10 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    id("com.android.application") version "9.1.0" apply false
-    id("org.jetbrains.kotlin.android") version "2.4.0" apply false
+    // Flutter 3.50 refuses AGP below 9.1.1, Kotlin below 2.4.10 and Gradle below 9.3.1
+    // (flutter_tools DependencyVersionChecker); these are bg-forge's lab app's (bb8aea070), which build on it.
+    id("com.android.application") version "9.3.1" apply false
+    id("org.jetbrains.kotlin.android") version "2.4.20" apply false
 }
 
 include(":app")
