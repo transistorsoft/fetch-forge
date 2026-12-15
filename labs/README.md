@@ -141,7 +141,7 @@ actions:
 
 **Fetch metrics.** The Android SDK's own lines, counted in the window: `fetchReceived`, `fetchFinished`,
 `fetchTimeouts`, `jobFinished`, `jobStopped`, `duplicateJobs`, `stoppingOnTerminate`,
-`headlessTaskErrors`, `fetchTally`, and `jobsRegistered` (the jobIds of the SDK's `- registerTask:`
+`headlessTaskErrors`, `graceFinishes` (WO-017, below), `fetchTally`, and `jobsRegistered` (the jobIds of the SDK's `- registerTask:`
 lines: what the SDK asked JobScheduler for, logged before the call, whose result it discards). From
 JobScheduler itself: `jobIds` (step end) and `jobsAtForceStop` (the `force_stop` mark). Over the whole
 log: `configureOutcome` (`ok`, `-` when no configure() was made, else `<source>=<outcome>` or
@@ -234,6 +234,34 @@ for a job that was not due yet.
 | `fetchTallyBeforeLift`, `fetchTallyAfterLift` | `fetchTally`'s `taskId=n` counts, from the SDK's `event received:` lines only, before the `lift-begin` mark and at or after it; `no-lift` without one. The SDK writes its line even when the driver's JS is frozen (WO-002) |
 
 `restriction.txt`, `lift-jobscheduler.txt` and `lift-alarm.txt` are raw, like `jobscheduler.txt`, and not committed.
+
+## A page the WebView froze (Android, WO-017)
+
+From WebView 143, Blink freezes a hidden page 60 s after it is hidden (5 minutes before). A frozen page runs no timer
+and gets no network response and no postMessage, but code that native runs there with `evaluateJavascript` still runs.
+`webview-freeze-android` runs a one-shot's job (`job:`) 75 s after HOME, on such a page, and times its run. It is not
+in the SUITE.
+
+- **The drivers' page lines.** On Android, Cordova's and Capacitor's drivers log `LAB app=page
+  lifecycle=<hidden|visible|freeze|resume>`: `visibilitychange`, and the Page Lifecycle API's `freeze` and `resume`,
+  which Chromium fires as it freezes and resumes the page. The beat, a timer, goes silent at the freeze. On iOS the
+  drivers log their visibility as before (`PAUSE_HIDDEN`), and WebKit fires neither `freeze` nor `resume`.
+- **The variant.** `WO-017` is FIX with native at WO-017's D2 (`668cd09`) and Capacitor's checkout at its D1 (a)
+  (`4740e61`).
+- **Why the host runs the job.** A one-shot left to its delay runs when JobScheduler's delay alarm comes, and that
+  alarm is one for the whole device (TimeController): armed for the earliest delay of any app's job, re-armed only for
+  an earlier one, and not exact (a window 75% as long as the time from arming to the delay). On Lab2 a 77 s one-shot
+  had not run 236 s after `scheduleTask`: the alarm was armed for another job's earlier delay, 9.6 minutes before that
+  delay, and its window ran past the step (WO-017 Log). A scenario that leaves a one-shot to its delay, such as `restricted-settle-android`, depends on that alarm too.
+
+| Metric | Reads |
+|---|---|
+| `pageLifecycle` | the driver's page lines in the window, tallied: `freeze=1,hidden=1`; `-` with no page (React Native, Flutter) |
+| `pageFreezeMs` | ms from the page's `hidden` to the first `freeze` after it (MEASURED 59 998-60 004 on Lab1's and Lab2's WebView 153); `-` for no freeze, `no-hidden` for a freeze with no `hidden` before it |
+| `pageAtDelivery` | the page's state at each of the SDK's receipts, from the last page line before it: `frozen=1`; `visible` before any page line; `-` with no page |
+| `driverLatencyMs` | the slowest hand-over: ms from the SDK's receipt to the driver's `app=event=fetch` for its taskId. `held` when one never came in the window, as on Capacitor's default bridge before WO-017. A receipt handed to a headless task reads `held` too |
+| `runMs` | the longest run: ms from the SDK's receipt to the next `- jobFinished`. That line names no task, so each receipt takes the first free one after it. `open` when a receipt has none in the window |
+| `graceFinishes` | the SDK's `[BGTask] <taskId> not finished 5000 ms after its timeout` warnings: the SDK ending a run that the app left open (native `668cd09`, WO-017's D2); none before it |
 
 ## Host actions and metrics (iOS)
 

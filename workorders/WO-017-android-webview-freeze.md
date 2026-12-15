@@ -175,7 +175,7 @@ supersedes: []
 - [x] D1 and D2 decided: as recommended (Chris, 2026-12-15)
 - [x] D1 (a)'s two preconditions MEASURED on a frozen Capacitor page (Lab1, probe runs A-E and A-T: Log, 2026-12-15, "In progress")
 - [x] The D2 unit test passes (`testWO017TimeoutEndsUnfinishedRun`, with three more; `TSBackgroundFetchTest` 48/48 on the native branch: Log, 2026-12-15)
-- [ ] `webview-freeze-android` PASS on all four bridges, on Lab1 and Lab2 (not written yet: the next step, Log, 2026-12-15)
+- [x] `webview-freeze-android` PASS on all four bridges, on Lab1 and Lab2 (sweeps `20261215-134251`, Lab1, and `20261215-135612`, Lab2; FIX red where predicted, `20261215-140923`: Log, 2026-12-15, "`webview-freeze-android` written and swept")
 - [ ] Docs published (Change 3) (written, and built with `forge.py site`; publishing, `./forge publish docs`, is Chris's)
 - [ ] iOS: WKWebView in a background launch looked at, or left out by decision (no decision yet; Out of scope lists it)
 - [x] `capacitor-background-fetch#28` and `#32` are closed (#28 by the stale bot, 2024-10-27; #32 on 2025-02-20); replying there is Chris's call (replies drafted in the hand-over note, not posted)
@@ -283,3 +283,35 @@ supersedes: []
   - fetch-forge: docforge and this work order, then the submodule pointers in a separate commit.
 
   Status `verify`: `webview-freeze-android` (written, then PASS on Lab1 and Lab2), the docs' publication and the iOS decision remain (Verification).
+- 2026-12-15 — **Pushed** at Chris's word ("Push all four"): each repo's `fix/WO-017-android-webview-freeze`, with `-u`. The remote heads match the commits above: native `668cd09`, capacitor `4740e61`, cordova `a03eae0`, fetch-forge `fad5915`.
+- 2026-12-15 — **`webview-freeze-android` written and swept,** at Chris's word ("Write it here"), on fetch-forge's `fix/WO-017-android-webview-freeze`. PASS on all four bridges on Lab1 and on Lab2; FIX red where this work order says.
+  - **The scenario** (Test plan): one step, `frozen`.
+    - A one-shot (`com.transistorsoft.fetchlab.frozen`, jobId -1567544727, delay 10 minutes) is scheduled with the app on screen.
+    - HOME comes 2 s later, with `forceIdle: false` and no restriction.
+    - 75 s after HOME, 15 s after the freeze, the host runs the job (`job:`, `cmd jobscheduler run -f`).
+    - The window is 190 s from launch. The drivers keep their default knobs.
+    - The pins are this work order's. Flutter, whose Dart timers run, finishes its own run: a control.
+  - **The drivers** (Test plan): on Android, Cordova's and Capacitor's log `app=page lifecycle=<hidden|visible|freeze|resume>`. iOS is unchanged.
+  - **Metrics** (`fetch_pack.py`): `pageLifecycle`, `pageFreezeMs`, `pageAtDelivery`, `driverLatencyMs`, `runMs`, and `graceFinishes` (D2's warning). `labs/README.md` documents them in "A page the WebView froze". `./labkit selftest`: PASS, 272 checks (261 before; `test_webview_freeze` is new); slots PASS; vendor_check PASS.
+  - **Variant `WO-017`:** native `4.1.1-WO-017-668cd09`, published from the detached checkout `labs/checkouts/native-668cd09dc` (`.provenance`: commit `668cd09`, dirty no). D2's warning is in its `BGTask$2.class`, and in no class of FIX's `4.1.1-master-399765c`. Plugins: `worktree`, so Capacitor at `4740e61`.
+  - **Swept, MEASURED** (`./labkit sweep --os android --scenarios webview-freeze-android --timeout 600`). One WO-017 sweep per device. Plugins: React Native `bcdcd15`, Flutter `1d2543f`, Cordova `a03eae0` (`669c963` plus its README).
+    - **WO-017, Lab1 `20261215-134251` and Lab2 `20261215-135612`: PASS on all four.**
+      - The host's run came 75.3-75.5 s after HOME's mark. The SDK's receipt came 0.42-0.48 s after it, 15.6-15.7 s into the freeze.
+      - `pageFreezeMs` 59 998-60 002. The driver had the fetch 2-7 ms after the receipt; on Cordova and Capacitor its page was frozen.
+      - The SDK ended each run 65 015-65 072 ms after its receipt, 5 s after the timeout (`graceFinishes` 1). JobScheduler recorded `app_called_jobFinished`. Flutter's driver finished in 1 012 ms.
+    - **FIX, `20261215-140923`: red where this work order says.** The cells shared both devices. Capacitor was detached at `7075d57` and Cordova at `669c963`, then switched back to the branch.
+      - Capacitor: the SDK received the fetch on a frozen page; the driver never did (`driverLatencyMs` held, `driverEvents` -). The run was still open at the window's end, 112 s after its receipt.
+      - React Native and Cordova: delivered (2-6 ms); the run was open the same way.
+      - Flutter: PASS, as with the fix.
+  - **Reversal: the host runs the job.** The first form left the run to a 77 s delay, so that the one-shot would fall due by itself.
+    - Sweeps `20261215-125540`, `-130147` and `-131812`: seven of nine cells ran 134.75-137.30 s after `scheduleTask`, at or just after their delay alarm's window end (1.75 × 77 s). Lab2's Flutter cell ran at 191.06 s. Lab2's React Native cell had not run in its 236 s (FAIL, `fetchReceived` 0).
+    - That cell's dump: `TIMING_DELAY` still unsatisfied 158.9 s after the delay ended. TimeController reads `Next delay alarm in -3m23s966ms` and `Last delay alarm fired @ +13m1s591ms`.
+    - TimeController keeps one delay alarm for the whole device. It re-arms it only for an earlier delay (`maybeUpdateDelayAlarmLocked`, `if (delayExpiredElapsed < mNextDelayExpiredElapsedMillis)`; AOSP `android16-release`, read 2026-12-15). The alarm is `ELAPSED_REALTIME` with `WINDOW_HEURISTIC` (WO-015's Log).
+    - That alarm was due 45 s before the one-shot's delay, and the previous one fired 9 min 38 s before it was due. Armed then, its window ends about 465 s after `scheduleTask`. NOT CHECKED: which job it was for (the dump lists only the lab app's jobs).
+    - The Test plan's "falls due about 75 s after HOME" now holds through the host's run. Inside the app nothing differs: `onStartJob`, the SDK's receipt, the plugin, the driver.
+    - WO-016's "Observed, not explained" fits this alarm: early started 54.8 and 54.9 s after the mark on Capacitor and Cordova, against 31.4-32.4 s elsewhere. NOT CHECKED on its captures. `restricted-settle-android` leaves its one-shots to their delays, so it depends on the alarm too.
+  - **A pin widened:** `jobStops` also reads configure's periodic job, `999:onStartJob_returned_false=1`, as every capture does. The first Capacitor run (`20261215-125540`) failed on that alone; `./labkit summarize` re-scored it PASS.
+  - **The timeout quota:** no run reached JobScheduler's 10 minutes. With the fix, the SDK ended each run in 65.1 s or less; FIX's open runs ended at the step's force-stop.
+    - Run 6's count on Lab1's Capacitor app ("created", above) is gone. The sweep uninstalls each app after its cells (`sweep.py`, `uninstall`), and after the sweeps neither device lists a fetch lab app in the quota.
+
+  Status stays `verify`: the docs' publication and the iOS decision remain (Verification).

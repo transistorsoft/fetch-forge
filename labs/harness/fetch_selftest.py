@@ -495,7 +495,7 @@ def test_capture(tmp):
     got = {name: labkit.METRICS[name](c) for name in fetch_pack.SDK_COUNTS}
     check("SDK-line metrics count TSBackgroundFetch lines in the window only",
           got, {"fetchReceived": 2, "fetchFinished": 1, "fetchTimeouts": 1, "jobFinished": 1, "jobStopped": 0,
-                "duplicateJobs": 1, "stoppingOnTerminate": 0, "headlessTaskErrors": 0})
+                "duplicateJobs": 1, "stoppingOnTerminate": 0, "headlessTaskErrors": 0, "graceFinishes": 0})
     check("fetchTally", labkit.METRICS["fetchTally"](c), "com.lab.task=1,react-native-background-fetch=1")
     check("jobIds: the package's registered jobs, not the pending queue", labkit.METRICS["jobIds"](c), "-1234,999")
     check("actionsDone over a job the app did not hold", labkit.METRICS["actionsDone"](c), "action1=missed(no-job)")
@@ -1717,6 +1717,87 @@ steps:
                                                                          or "")), (True, True))
 
 
+def test_webview_freeze(tmp):
+    """(WO-017) webview-freeze-android's metrics on synthetic captures: a Capacitor page hidden at 14 s and frozen 60 s
+    later, a one-shot received at 140 s, at WO-017's fix (the event reaches the frozen page; the SDK ends the run 5 s
+    after its timeout) and at FIX (the event held, the run open); a page-less React Native run; Cordova's own tag;
+    another process's lines and lines after the window, never counted."""
+    task = "com.transistorsoft.fetchlab.frozen"
+    S = lambda t, msg, level="D", pid=200: LT(t, level, "TSBackgroundFetch", pid, msg)
+    P = lambda t, msg, pid=200: LT(t, "I", "Capacitor/Console", pid, "File: https://localhost/ - Line 56 - Msg: LAB app="
+                                   + msg)
+    J = lambda t, msg: LT(t, "I", "ReactNativeJS", 200, "LAB app=" + msg)
+    C = lambda t, msg: LT(t, "I", "LAB     ", 200, "app=" + msg)
+    got_at = lambda t: S(t, "- Background Fetch event received: %s" % task)
+
+    def head(pkg):
+        return [LT(1.0, "I", "LAB     ", 100, "point=launch label=x"),
+                LT(1.05, "I", "LAB     ", 200, "point=appCreate pid=200 process=%s headless=- tasks=-" % pkg),
+                LT(2.0, "I", "LAB     ", 100, "point=trigger none"),
+                LT(20.0, "I", "LAB     ", 300, "point=appCreate pid=300 process=com.other.lab headless=-")]
+    capture_mark = LT(230.0, "I", "LAB     ", 100, "point=capture")
+    after = [P(240.0, "page lifecycle=resume"), P(240.1, "event=fetch n=1 taskId=%s" % task), S(240.2, "- jobFinished")]
+    foreign = [P(21.0, "page lifecycle=freeze", pid=300), S(22.0, "- Background Fetch event received: %s" % task, pid=300)]
+    page = [P(14.0, "page lifecycle=hidden")] + foreign + [P(74.0, "page lifecycle=freeze")]
+    sdk_end = [S(200.004, "[BGTask] timeout: %s" % task)]
+    grace = [S(205.005, "[BGTask] %s not finished 5000 ms after its timeout: the SDK finishes it. Call finish(taskId) in "
+                        "your onTimeout callback." % task, "W"),
+             S(205.006, "- finish: %s" % task), S(205.010, "- jobFinished")]
+    names = ("pageLifecycle", "pageFreezeMs", "pageAtDelivery", "driverLatencyMs", "runMs", "graceFinishes",
+             "fetchReceived", "driverEvents")
+
+    def read(name, lines, platform="capacitor"):
+        pkg = "com.transistorsoft.fetchlab." + {"react-native": "react"}.get(platform, platform)
+        out = os.path.join(tmp, "captures", platform, "webview-freeze", name, "run")
+        os.makedirs(out, exist_ok=True)
+        with open(os.path.join(out, "logcat.txt"), "w") as f:
+            f.write("\n".join(sorted(head(pkg) + lines + [capture_mark] + after, key=lambda l: l[:18])) + "\n")
+        with open(os.path.join(out, "run.json"), "w") as f:
+            json.dump({"os": "android", "year": 2026, "measure_from": "launch"}, f)
+        with open(os.path.join(out, fetch_pack.JOBSCHEDULER), "w") as f:      # names the package: pid 300 is not ours
+            f.write("# adb -s emulator-5580 shell dumpsys jobscheduler %s  (exit 0, read 2026-11-05 12:03:50)\n"
+                    "Registered 0 jobs:\n" % pkg)
+        c = labkit.Capture(out)
+        return {n: labkit.METRICS[n](c) for n in names}
+
+    check("at WO-017's fix: the event reached the frozen page 4 ms after the SDK's line, and the SDK ended the run 5 s "
+          "after its timeout",
+          read("WO-017", page + [got_at(140.0), P(140.004, "event=fetch n=1 taskId=%s" % task)] + sdk_end
+               + [P(200.009, "event=timeout n=1 taskId=%s" % task)] + grace),
+          {"pageLifecycle": "freeze=1,hidden=1", "pageFreezeMs": 60000, "pageAtDelivery": "frozen=1",
+           "driverLatencyMs": 4, "runMs": 65010, "graceFinishes": 1, "fetchReceived": 1,
+           "driverEvents": "fetch=1,timeout=1"})
+    check("at FIX: the event held (Capacitor's default bridge), the run open at the window's end",
+          read("FIX", page + [got_at(140.0)] + sdk_end),
+          {"pageLifecycle": "freeze=1,hidden=1", "pageFreezeMs": 60000, "pageAtDelivery": "frozen=1",
+           "driverLatencyMs": "held", "runMs": "open", "graceFinishes": 0, "fetchReceived": 1, "driverEvents": "-"})
+    check("React Native: no page lines, so the page metrics read '-'; the hand-over and the run read as on a page",
+          read("rn", foreign + [got_at(140.0), J(140.02, "event=fetch n=1 taskId=%s" % task)] + sdk_end
+               + [J(200.01, "event=timeout n=1 taskId=%s" % task)] + grace, "react-native"),
+          {"pageLifecycle": "-", "pageFreezeMs": "-", "pageAtDelivery": "-", "driverLatencyMs": 20, "runMs": 65010,
+           "graceFinishes": 1, "fetchReceived": 1, "driverEvents": "fetch=1,timeout=1"})
+    got = read("cordova", [C(14.0, "page lifecycle=hidden"), C(74.0, "page lifecycle=freeze"), got_at(140.0),
+                           C(140.001, "event=fetch n=1 taskId=%s" % task), S(141.2, "- jobFinished")], "cordova")
+    check("Cordova's own LAB tag reads as Capacitor's console line",
+          (got["pageLifecycle"], got["pageFreezeMs"], got["pageAtDelivery"], got["driverLatencyMs"], got["runMs"]),
+          ("freeze=1,hidden=1", 60000, "frozen=1", 1, 1200))
+    # Pairing: each receipt takes the first jobFinished after it that an earlier one has not taken.
+    two = [S(10.0, "- Background Fetch event received: a"), S(11.0, "- jobFinished"),
+           S(12.0, "- Background Fetch event received: b"), S(14.5, "- jobFinished")]
+    check("runMs: the longest of the paired runs", read("two", two)["runMs"], 2500)
+    check("runMs: a later receipt with no jobFinished after it is open",
+          read("two-open", two + [S(20.0, "- Background Fetch event received: c")])["runMs"], "open")
+    got = read("early", [P(5.0, "page lifecycle=freeze"), got_at(6.0), P(7.0, "page lifecycle=resume"),
+                         P(8.0, "page lifecycle=visible"), got_at(9.0)])
+    check("a freeze no hidden line precedes; the page's state at each receipt (frozen, then visible)",
+          (got["pageFreezeMs"], got["pageAtDelivery"], got["pageLifecycle"]),
+          ("no-hidden", "frozen=1,visible=1", "freeze=1,resume=1,visible=1"))
+    check("a receipt before any page line finds the page visible",
+          read("before", [got_at(2.5), P(3.0, "page lifecycle=hidden")])["pageAtDelivery"], "visible=1")
+    check("every WO-017 metric is registered, graceFinishes as an SDK count",
+          (sorted(n for n in names if n not in labkit.METRICS), "graceFinishes" in fetch_pack.SDK_COUNTS), ([], True))
+
+
 def test_seams():
     rows = fetch_pack.OVERRIDES
     check("every override names a vendored file:line", [o["symbol"] for o in rows
@@ -1949,7 +2030,7 @@ def main():
         for test in (test_seams, test_vocabulary, lambda: test_scenarios(tmp), lambda: test_capture(tmp),
                      lambda: test_tier1(tmp), lambda: test_restart(tmp),
                      test_ios_adapter, lambda: test_ios_phase2a(tmp),
-                     lambda: test_ios_registration(tmp), lambda: test_ios_smoke(tmp), test_relaunch, test_primitives, lambda: test_restriction(tmp), test_runner, lambda: test_hooks(tmp), lambda: test_shim(tmp),
+                     lambda: test_ios_registration(tmp), lambda: test_ios_smoke(tmp), test_relaunch, test_primitives, lambda: test_restriction(tmp), lambda: test_webview_freeze(tmp), test_runner, lambda: test_hooks(tmp), lambda: test_shim(tmp),
                      test_live, test_shipped,
                      lambda: test_activation(tmp)):
             try:
