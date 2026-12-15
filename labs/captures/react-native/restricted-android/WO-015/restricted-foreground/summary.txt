@@ -1,0 +1,21 @@
+   crashes                          0                      expected 0            ok
+   configureStatus                  1                      expected 1            ok
+   appOpAtLaunch                    ignore                 expected ignore       ok
+   restrictionGate                  bg_auto_restricted_bucket_on_bg_restricted=null,kill_bg_restricted_cached_idle=null,allowlisted=no expected any          ok
+   jobsRegistered                   -1681675378,999        expected -1681675378,999 ok
+   fetchReceived                    2                      expected 2            ok
+   fetchFinished                    2                      expected 2            ok
+   jobFinished                      2                      expected 2            ok
+   duplicateJobs                    0                      expected 0            ok
+   fetchTally                       com.transistorsoft.fetchlab.task=1,react-native-background-fetch=1 expected any          ok
+   jobIds                           999                    expected 999          ok
+   headlessEvents.fetch             0                      expected 0            ok
+   bootBroadcasts                   BOOT_COMPLETED=1       expected any          ok
+   driverTally                      fetch:com.transistorsoft.fetchlab.task=1,fetch:react-native-background-fetch=1 expected fetch:com.transistorsoft.fetchlab.task=1,fetch:react-native-background-fetch=1 ok
+   configDropped                    -                      expected -            ok
+   configureOutcome                 ok                     expected ok           ok
+   foreignLines                     0                      expected 0            ok
+   apiAssertions                    ok                     expected ok           ok
+   eventAssertions                  ok                     expected ok           ok
+   actionsDone                      ok                     expected ok           ok
+   => PASS

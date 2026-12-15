@@ -1,0 +1,353 @@
+{
+ "label": "flutter.restricted-android.FIX.restricted-task",
+ "platform": "flutter",
+ "os": "android",
+ "package": "com.transistorsoft.fetchlab.flutter",
+ "scenario": "restricted-android",
+ "variant": "FIX",
+ "step": "restricted-task",
+ "serial": "emulator-5580",
+ "evicted": null,
+ "foreignTransistorApps": null,
+ "native": "4.1.1-master-399765c",
+ "native_source": {
+  "branch": "",
+  "commit": "399765cc89f03ccaec19464ea87f47c3f3d66f4d",
+  "dirty": "no"
+ },
+ "channel": null,
+ "native_resolved": null,
+ "plugin": "default",
+ "plugin_source": {
+  "checkout": "flutter/background_fetch",
+  "commit": "25d045b3a819b2f36491de8e3d081f33761e1201",
+  "dirty": "no"
+ },
+ "device": {
+  "avd": "Lab1",
+  "model": "sdk_gphone64_arm64",
+  "os": "Android 16",
+  "sdk": "36",
+  "data_free_mb": 2169,
+  "display": "awake",
+  "fgs_timeout_ms": null,
+  "play_services": 263635035
+ },
+ "activity": ".MainActivity",
+ "process": null,
+ "settle": 10,
+ "after": 50,
+ "end": {
+  "policy": "window",
+  "ended": "window"
+ },
+ "timings": {
+  "install_s": 0.5,
+  "step_s": 62.6,
+  "t0": 1797283532.427,
+  "phases": {
+   "terminated": 0.023,
+   "swept": 0.047,
+   "neutral_pre": 0.098,
+   "accuracy": 0.27,
+   "permissions": 0.27,
+   "sleep_end": 0.27,
+   "log_begun": 0.398,
+   "launch_mark": 0.417,
+   "verdict_cleared": 0.439,
+   "launch": 1.208,
+   "settle_end": 11.213,
+   "trigger": 11.261,
+   "end": 62.435,
+   "runner_joined": 62.435,
+   "capture_mark": 62.46,
+   "pusher_joined": 62.46,
+   "log_ended": 62.483,
+   "log_written": 62.483,
+   "capture_extras": 62.509,
+   "db_pulled": 62.51,
+   "run_json": 62.567,
+   "judged": 62.678,
+   "verdict_pushed": 62.707,
+   "settled": 63.216,
+   "neutral_post": 63.296,
+   "terminated_post": 63.323
+  },
+  "calls": {
+   "_adb": {
+    "n": 17,
+    "s": 0.702,
+    "bg_n": 2,
+    "bg_s": 0.119
+   },
+   "_stop_stream": {
+    "n": 2,
+    "s": 0.002,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "app_op": {
+    "n": 3,
+    "s": 0.063,
+    "bg_n": 1,
+    "bg_s": 0.025
+   },
+   "app_uid": {
+    "n": 1,
+    "s": 0.045,
+    "bg_n": 1,
+    "bg_s": 0.045
+   },
+   "begin_log": {
+    "n": 1,
+    "s": 0.128,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "dismiss_stale_dialog": {
+    "n": 1,
+    "s": 0.024,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "end_log": {
+    "n": 1,
+    "s": 0.023,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "fire": {
+    "n": 1,
+    "s": 0.0,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "launch": {
+    "n": 1,
+    "s": 0.769,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "lift_restriction": {
+    "n": 1,
+    "s": 0.156,
+    "bg_n": 1,
+    "bg_s": 0.156
+   },
+   "location_accuracy": {
+    "n": 2,
+    "s": 0.051,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "mark": {
+    "n": 6,
+    "s": 0.168,
+    "bg_n": 3,
+    "bg_s": 0.078
+   },
+   "native_resolved": {
+    "n": 1,
+    "s": 0.0,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "network_default": {
+    "n": 2,
+    "s": 0.003,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "neutral": {
+    "n": 2,
+    "s": 0.131,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "peek": {
+    "n": 220,
+    "s": 0.115,
+    "bg_n": 220,
+    "bg_s": 0.115
+   },
+   "permissions": {
+    "n": 1,
+    "s": 0.0,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "push_verdict": {
+    "n": 4,
+    "s": 0.17,
+    "bg_n": 2,
+    "bg_s": 0.119
+   },
+   "restriction_gate": {
+    "n": 1,
+    "s": 0.06,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "sdk_db": {
+    "n": 1,
+    "s": 0.0,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "set_app_op": {
+    "n": 2,
+    "s": 0.085,
+    "bg_n": 1,
+    "bg_s": 0.046
+   },
+   "snapshot": {
+    "n": 1,
+    "s": 1.157,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "terminate": {
+    "n": 2,
+    "s": 0.05,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "to_background": {
+    "n": 1,
+    "s": 1.461,
+    "bg_n": 1,
+    "bg_s": 1.461
+   },
+   "uid_state": {
+    "n": 6,
+    "s": 0.321,
+    "bg_n": 6,
+    "bg_s": 0.321
+   }
+  },
+  "dialogs": [],
+  "clock_offset_s": -5.413,
+  "clock_offset_rtt_s": 0.018,
+  "log_phases": {
+   "boot": 1.129
+  }
+ },
+ "measure_from": "launch",
+ "arm": {
+  "nonfinal": "end",
+  "post_settle": 0
+ },
+ "permissions": "grant",
+ "fresh": false,
+ "fresh_declared": false,
+ "prompt": [],
+ "revoke": [],
+ "dialog": [],
+ "swept": null,
+ "permission_flags": null,
+ "dialog_observer": null,
+ "moves": null,
+ "actions": [
+  {
+   "after": [
+    {
+     "api": "scheduleTask#1"
+    }
+   ],
+   "delay_s": 2,
+   "background": true
+  },
+  {
+   "after": [
+    {
+     "point": "host"
+    }
+   ],
+   "delay_s": 38,
+   "backgroundRestricted": false
+  }
+ ],
+ "host": {
+  "error": null,
+  "held_s": {
+   "action0": 0.001,
+   "action1": 3.786
+  },
+  "sent_s": {
+   "action0": 2.04,
+   "action1": 41.96
+  }
+ },
+ "network": {
+  "read": {
+   "wifi": "1",
+   "data": "1",
+   "powerSave": "0"
+  },
+  "default": {
+   "wifi": "1",
+   "data": "1",
+   "powerSave": "0"
+  },
+  "differs": [],
+  "put": false
+ },
+ "privacy": null,
+ "location_accuracy": {
+  "want": true,
+  "was": true,
+  "now": true
+ },
+ "config": {},
+ "lab_http": null,
+ "lab_http_script": null,
+ "driver": {
+  "stopOnTerminate": true,
+  "watch": false,
+  "noStart": false,
+  "persistGcp": false,
+  "tickGcp": false
+ },
+ "schedule": [],
+ "events": [
+  {
+   "subscribe": "configure",
+   "args": {
+    "minimumFetchInterval": 15,
+    "stopOnTerminate": true,
+    "enableHeadless": false,
+    "startOnBoot": false
+   },
+   "min": 1,
+   "max": 1,
+   "returns": {
+    "$": {
+     "type": "string",
+     "equals": "com.transistorsoft.fetchlab.task"
+    }
+   }
+  }
+ ],
+ "hooks": [
+  {
+   "api": "status",
+   "returns": {
+    "$": {
+     "type": "number",
+     "equals": 1
+    }
+   }
+  },
+  {
+   "api": "scheduleTask",
+   "args": {
+    "taskId": "com.transistorsoft.fetchlab.task",
+    "delay": 20000,
+    "periodic": false
+   },
+   "outcome": "resolved"
+  }
+ ],
+ "year": 2026,
+ "when": "2026-12-14 16:26:34"
+}

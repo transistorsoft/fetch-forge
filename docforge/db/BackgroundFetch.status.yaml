@@ -5,9 +5,12 @@ description: |-
 
   | Value | Constant | Description |
   |---|---|---|
-  | `0` | [[BackgroundFetchStatus.STATUS_RESTRICTED]] | Background fetch updates are unavailable and the user cannot enable them again (e.g. parental controls). |
-  | `1` | [[BackgroundFetchStatus.STATUS_DENIED]] | The user explicitly disabled background behavior for this app or the whole system. |
+  | `0` | [[BackgroundFetchStatus.STATUS_RESTRICTED]] | Background fetch updates are unavailable and the user cannot enable them again (e.g. parental controls). iOS only: Android never answers it. |
+  | `1` | [[BackgroundFetchStatus.STATUS_DENIED]] | The user explicitly disabled background behavior for this app or the whole system. On Android 9+, the user has restricted the app's background activity: from about a minute after the app leaves the foreground, Android runs none of its fetch events or scheduled tasks. |
   | `2` | [[BackgroundFetchStatus.STATUS_AVAILABLE]] | Background fetch is available and enabled. |
+
+  On Android, `STATUS_DENIED` when the user has restricted the app's background activity (Android 9+), and
+  `STATUS_AVAILABLE` otherwise. Before tsbackgroundfetch 4.1.2, Android answered `STATUS_AVAILABLE` always.
 
   @example example-1
 examples:
@@ -50,10 +53,11 @@ examples:
         @unknown default: break
         }
       kotlin: |-
-        // Android has no per-app switch — status() is always STATUS_AVAILABLE (2).
+        // STATUS_DENIED (1) when the user has restricted the app's background activity (Android 9+).
         val status = BackgroundFetch.getInstance(context).status()
-        if (status == BackgroundFetch.STATUS_AVAILABLE) {
-            Log.d(TAG, "Background fetch available")
+        when (status) {
+            BackgroundFetch.STATUS_AVAILABLE -> Log.d(TAG, "Background fetch available")
+            BackgroundFetch.STATUS_DENIED -> Log.d(TAG, "Background activity restricted by the user")
         }
 signatures:
   ts: "static status(callback?: (status: BackgroundFetchStatus) => void): Promise<BackgroundFetchStatus>;"

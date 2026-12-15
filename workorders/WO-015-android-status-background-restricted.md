@@ -1,7 +1,7 @@
 ---
 id: WO-015
 title: Android status() answers STATUS_AVAILABLE when the user has restricted the app's background activity, where the types say STATUS_DENIED, and React Native's and Capacitor's Android configure() answer a fixed STATUS_AVAILABLE
-status: approved
+status: verify
 created: 2026-12-14
 platforms: [android, docs]
 submodules: [native/background-fetch, react-native/background-fetch, capacitor/background-fetch, cordova/background-fetch, flutter/background_fetch, types/background-fetch]
@@ -383,19 +383,19 @@ supersedes: []
 ## Verification
 
 - [x] D1–D6 decided: as recommended (Chris, 2026-12-14)
-- [ ] WO-002 built the six pieces: the `backgroundRestricted` step key, with its app-op read-back, preconditions and restores; the Android `background` action with its idle read-back, and the headless `kill`'s uid-gone read-back; the lift, with its held read, `lift-begin` mark and metric; `configureStatus`; the history between the marks; the deliveries split at the lift
-- [ ] Calibrated on the lab image: the idle and uid-gone read-backs; `cmd appops get`'s output; the `dumpsys jobscheduler` lines read (`Satisfied constraints:`, `Run time:`, `Job history:`) and `dumpsys alarm`'s; D, the margins and the bound after a lift
-- [ ] Preconditions read on Lab1 and Lab2 with each sweep, and recorded: both `activity_manager` flags `false` or `null`, and the lab apps not on `dumpsys deviceidle whitelist`
-- [ ] `restricted-android` and `restricted-soak-android` descriptions name WO-015
-- [ ] `restricted-android` swept on all four bridges at the current pins (D5 a): no-fire, held and after-lift green; `status`, `configureStatus` and Cordova's `configureOutcome` red as predicted; sweep ids
-- [ ] `restricted-soak-android` recorded once (D6 b, if taken)
-- [ ] Native: the four WO015 tests pass, and `testStatusAlwaysReturnsAvailable` is gone (`./forge verify android`)
-- [ ] Native example app: the status comment (`MainActivity.kt:99`, `916231c`) corrected
-- [ ] On the fix: `restricted-android` green on all four bridges, on Lab1 and Lab2; the Android suite as green as before; `scripts/preflight.sh` green in React Native, Capacitor, Cordova and types, and `flutter test` in Flutter
-- [ ] Manual: the Pixel Settings path read as 1 and 2
-- [ ] Docs written from the MEASURED tier, Cordova's README and docforge's Kotlin signatures included; `api-smoke.yaml:17-19` and `:72-73` corrected (prose only)
-- [ ] `// (WO-015)` at each change; each CHANGELOG line under `## Unreleased`, carrying `(WO-015)`
-- [ ] Platform parity: iOS unchanged, as cited
+- [x] WO-002 built the six pieces: the `backgroundRestricted` step key, with its app-op read-back, preconditions and restores; the Android `background` action with its idle read-back, and the headless `kill`'s uid-gone read-back; the lift, with its held read, `lift-begin` mark and metric; `configureStatus`; the history between the marks; the deliveries split at the lift
+- [x] Calibrated on the lab image: the idle and uid-gone read-backs; `cmd appops get`'s output; the `dumpsys jobscheduler` lines read (`Satisfied constraints:`, `Run time:`, `Job history:`) and `dumpsys alarm`'s; D, the margins and the bound after a lift
+- [x] Preconditions read on Lab1 and Lab2 with each sweep, and recorded: both `activity_manager` flags `false` or `null`, and the lab apps not on `dumpsys deviceidle whitelist` (every sweep and the soak: Log, 2026-12-14)
+- [x] `restricted-android` and `restricted-soak-android` descriptions name WO-015
+- [x] `restricted-android` swept on all four bridges at the current pins (D5 a): no-fire, held and after-lift green; `status`, `configureStatus` and Cordova's `configureOutcome` red as predicted; sweep ids: `20261214-155159`, and `20261214-161415` on the final timing
+- [x] `restricted-soak-android` recorded once (D6 b, if taken) (Flutter at FIX, Lab2: PASS, both steps)
+- [x] Native: the four WO015 tests pass, and `testStatusAlwaysReturnsAvailable` is gone (`./forge verify android`)
+- [x] Native example app: the status comment (`MainActivity.kt:99`, `916231c`) corrected
+- [x] On the fix: `restricted-android` green on all four bridges, on Lab1 and Lab2; the Android suite as green as before; `scripts/preflight.sh` green in React Native, Capacitor, Cordova and types, and `flutter test` in Flutter (sweeps `20261214-182056`, `20261214-165603` and `20261214-183733`: Log, 2026-12-14)
+- [x] Manual: the Pixel Settings path read as 1 and 2 (Lab1's Settings, Android 16; not a physical Pixel: Log, 2026-12-14)
+- [x] Docs written from the MEASURED tier, Cordova's README and docforge's Kotlin signatures included; `api-smoke.yaml:17-19` and `:72-73` corrected (prose only)
+- [x] `// (WO-015)` at each change; each CHANGELOG line under `## Unreleased`, carrying `(WO-015)` (code and tests; the doc text carries none: Log, 2026-12-14)
+- [x] Platform parity: iOS unchanged, as cited
 - [ ] #583 replied to, with the drafted reply revised to what the lab measured and to D4's reach
 
 ## Log
@@ -437,3 +437,209 @@ supersedes: []
     - Flutter has had plugin tests since WO-011, and has no `preflight.sh`.
   - **Not done:** no branch, no code, no lab change, nothing run.
 - 2026-12-14 — **approved** by Chris ("Approve as written"), with the recommended decisions (Decisions). Status `approved`. No branch yet: under D5 (a), the work starts in WO-002 with the lab tier, swept at the current pins before the fix.
+- 2026-12-14 — **In progress** (status `in-progress`). Under D5 (a), the lab tier is built first, in WO-002's files (`labs/harness/fetch_pack.py`, `fetch_selftest.py`, the scenarios), on fetch-forge's branch `claude/triage-issue-583-bed664`: the lab is the parent repo's own, not a submodule's. The fix branches (`fix/WO-015-android-status-background-restricted`, in each submodule) come after the sweep at the current pins.
+  - **Diagnosis re-verified** against the pinned sources: `BackgroundFetch.java:213-217` (`916231c`), `TSBackgroundFetchTest.java:603-607`, React Native's `RNBackgroundFetchModule.java:51` (`ed5e6c9`), Capacitor's `BackgroundFetchPlugin.java:94`, Flutter's `BackgroundFetchModule.java:205` and Cordova's `index.ts:90-99` read as cited.
+  - **Lab set up:** `./labkit setup --os android` built the four apps at the current pins and published FIX's label `4.1.1-master-399765c`. The React Native build rewrote its app's `package-lock.json` (the staged plugin's version, 4.4.2 to 4.5.0, and the types' range); that file is not part of this order and is not committed with it.
+  - **Calibrated by hand on Lab1** (`emulator-5580`, Android 16, SDK 36, `BP22.250325.006`), the device claimed, with the React Native app (`u0a297`). MEASURED:
+    - `cmd appops get <pkg> RUN_ANY_IN_BACKGROUND`: `No operations.` / `Default mode: allow` on a fresh install; `RUN_ANY_IN_BACKGROUND: ignore` after `set … ignore`; `RUN_ANY_IN_BACKGROUND: allow` after `set … allow` (not pruned back to `No operations.`).
+    - Both `activity_manager` flags read `null`; `dumpsys deviceidle whitelist` prints `<kind>,<package>,<uid>` lines and does not list the app.
+    - `dumpsys activity processes <pkg>` prints no `UID states:`; the unfiltered dump does (0.07 s): `UID u0a297: UidRecord{918da87 u0a297 TOP  change:… procs:0 seq(…)} caps=…`. About 1 s after HOME: `LAST bg:+203ms`. Right after `am make-uid-idle`: `LAST bg:+2s676ms idle change:idle|procstate`, and logcat's `W/ActivityManager: Idling uid u0a297 from package … user -1`. The record's bare ` idle` is the read-back.
+    - After `run-as <pkg> kill -9 <pid>` the uid's record is gone by the first read, 0.35 s later.
+    - Restricted and idle, `cmd jobscheduler run -f <pkg> 999` answered `Running job [FORCED]` and the job did not run: job 999 read `readyNotRestrictedInBg: false`, `Satisfied constraints:` without `BACKGROUND_NOT_RESTRICTED`, the `Constraint history:` row losing it when the uid idled, `User BG restricted`, and `Run time: earliest=+14m18s325ms`: due only because it was forced. Its `Job history:` held only the run at `configure()` (`START-P` / `STOP-P … onStartJob returned false`).
+    - `dumpsys alarm`: `  Pending user blocked background alarms: ` then `    none`, a blank line, `  Pending alarms per uid: [`.
+    - On `cmd appops set … allow` the held forced run ran at once: `- Background Fetch event received` and the driver's `app=event=fetch` within the same second, and a new `START-P` row.
+- 2026-12-14 — **The lab tier built** (WO-002's files, on fetch-forge's `claude/triage-issue-583-bed664`; uncommitted). The six pieces are in `labs/harness/fetch_pack.py`, with 38 new selftest checks (`./labkit selftest`: 244, PASS; the 16 vendored files byte-identical to bg-forge `76f6536ac`). 245 since `variants/WO-015.yaml` was added: `test_shipped` checks it. Two scenarios: `restricted-android` (the Test plan's eight steps) and `restricted-soak-android` (two steps: control 35 minutes; restricted 35, then lifted 35). Neither is in `fetch_pack.SUITE`.
+  - **How each piece is wired:**
+    - Piece 1 wraps `run.set_accuracy`, as planned.
+    - The run-level restore wraps `Adb.close`, not `Adb.terminate`: `terminate` is also called mid-step (evict, `force_stop`).
+    - The lift's read takes the forced job from the step's own `job:` mark (`said=Running_job…`).
+    - The `background` action keeps validate's 0 extra seconds, so iOS's windows are unchanged.
+  - **The kill read-back** applies to every Android `kill: true`, not only the restricted steps. No lab app or the SDK declares `android:process`, so a uid outlives its kill only if something is wrong.
+  - `restriction.txt`, `lift-jobscheduler.txt` and `lift-alarm.txt` are raw and gitignored, like `jobscheduler.txt`. summary.txt carries what was read from them.
+- 2026-12-14 — **Calibrated: `restricted-android` on React Native, Lab1** (one `./labkit run`, current pins: native label `4.1.1-master-399765c`, React Native `83ee524`). MEASURED:
+  - **The one-shot runs at its delay alarm's window end, not at its delay.** Control's `delay: 20000` task ran 35.0 s after `scheduleTask` (scheduled 15:39:41.288, delivered 15:40:16.297). JobScheduler's delay alarm is a non-exact `ELAPSED_REALTIME` with `WINDOW_HEURISTIC` (`TimeController.java:390-392`), a window of 75% of the time to it (`AlarmManagerService.java:1352-1363`). The SDK's alarm (`forceAlarmManager`, `delay: 60000`) ran 105.0 s after (15:40:44.249 to 15:42:29.278), its window's end too.
+  - **This moved `restricted-task`'s lift.** The first board lifted 29.2 s after `scheduleTask`, before the 35 s at which an unrestricted one-shot would have run, so its "nothing before the lift" showed nothing. The lift is now 38 s after the `background` mark (which comes 3.5 to 4.1 s after `scheduleTask`), so `lift-begin` falls 42.1 to 42.6 s after `scheduleTask`, 7.1 to 7.6 s past the 35 s (the lift reads `dumpsys` before it writes the mark). At that early lift the job ran within 24 ms: the lift re-evaluates the job, and its delay had passed (`TimeController.java:170-179`).
+  - **Every restricted step read as predicted:**
+    - `restricted-task`: held `-1681675378`, delivered 24 ms after `lift-begin`.
+    - `restricted-alarm`: `alarms=1`, delivered 20 ms after. The lift came 114.4 s after `scheduleTask`.
+    - `restricted-periodic`: held `999`; the held forced run delivered 22 ms after.
+    - `restricted-headless`: held `999`; the lift started a new process and the headless task ran, 249 ms after `lift-begin` (appProcesses 2).
+    - All four: nothing delivered before the lift, and historyBetweenMarks `-`.
+    - `restricted-foreground`: both delivered (the uid active).
+    - Every restricted step: restrictionGate `null`/`null`/not allowlisted. Red where predicted: `status#0` `want-1-got-2` and configureStatus `2`. Not predicted: the finish rows of `restricted-task` and `restricted-alarm`, the React Native timers below, since recorded as `any`.
+  - **The bound after a lift** is `<2000` ms (MEASURED 20 to 24 ms, the SDK's own line). The periodic and headless deliveries were recorded, not bounded, until the review's entry bounded them too.
+  - **The finish is the driver's, not the restriction's.** React Native pauses JS timers while the app is in the background, and the driver's `finish()` is a 1000 ms `setTimeout` (`labs/platforms/react-native/app/index.js:56-68`, finishDelayMs). Every backgrounded delivery went unfinished through the window: fetchFinished 0, jobFinished 0, and the one-shot's job still in jobIds. Those rows are recorded (`any`) in the backgrounded steps. `control-headless` and `restricted-foreground` finished, and assert it; `restricted-headless` finished too (headless JS runs timers), and asserts it since the review's entry. The Test plan's "at the step's end, its job gone from jobIds" is dropped for that reason.
+  - **The restores:** a step with a lift is allowed again by the lift itself. `restricted-foreground`, the one without a lift, printed `[restriction] … allowed in the background again after the capture`. After the run, `cmd appops get` read `RUN_ANY_IN_BACKGROUND: allow`.
+  - **The kill read-back** read `uid=gone` in about 150 ms.
+- 2026-12-14 — **Native fix written, tests green; uncommitted.** On `fix/WO-015-android-status-background-restricted` in `native/background-fetch`, cut from master `916231c`.
+  - **The change:**
+    - `status()` answers `STATUS_DENIED` on API 28+ when the application context's `ActivityManager.isBackgroundRestricted()` is true.
+    - `STATUS_RESTRICTED = 0` and `STATUS_DENIED = 1` are added.
+    - The example app's comment is corrected.
+    - `CHANGELOG-Android.md` gets `## Unreleased` with the two lines.
+  - **The tests:** the four WO015 tests replace `testStatusAlwaysReturnsAvailable`. `./forge verify android`: 40 tests, 0 failed.
+  - **Mutants** (the source restored after each):
+    - Without the API guard, `testWO015StatusAvailableBeforeApi28` fails with `NoSuchMethodError: … isBackgroundRestricted()`. So Robolectric 4.14.1 does run sdk 27 here, which the Test plan left NOT CHECKED.
+    - With `status()` always AVAILABLE, the DENIED and configure tests fail (`expected:<1> but was:<2>`).
+  - **React Native's and Capacitor's branches** are cut too: React Native's from `origin/master` `ed5e6c9`, Capacitor's from `1e1ebbd`. They hold no change yet. React Native's submodule was put back on its pin `83ee524`: `./labkit sweep` rebuilds every app from the submodules' trees (`--build all`), and the sweep at the current pins comes first.
+- 2026-12-14 — **Swept at the current pins: sweep `20261214-155159`** (`restricted-android`, four bridges, Lab1 and Lab2, 21 min).
+  - **Setup:** FIX, native `4.1.1-master-399765c` (clean). Plugins at fetch-forge's pins, clean: React Native `83ee524`, Capacitor `1e1ebbd`, Flutter `25d045b`, Cordova `6394125`. The scenario as calibrated, with the alarm steps still at 60 s.
+  - **Every restricted step on every bridge read as predicted:**
+    - Nothing was delivered before the lift, and no history row fell between the marks.
+    - The lift's read named what was held. `restricted-task`: job `-1681675378`. `restricted-periodic` and `restricted-headless`: job `999`. `restricted-alarm`: one blocked alarm, no job.
+    - The held work was delivered 23 to 37 ms after `lift-begin`, or 144 to 238 ms where the lift started a headless process.
+    - `restricted-foreground` delivered both.
+  - **Red only where predicted:**
+    - Every restricted step on every bridge: `status#0` `want-1-got-2`.
+    - React Native, Capacitor and Flutter: configureStatus `2`.
+    - Cordova: configureOutcome `ok` where the fix's is `rejected`, and configureStatus `2` where it is `-`.
+    - Capacitor's two alarm steps (below).
+  - **Every control passed,** except Capacitor's `control-alarm`.
+  - **Preconditions, both devices:**
+    - Both `activity_manager` flags `null`, and no lab app on the deviceidle allowlist.
+    - `RUN_ANY_IN_BACKGROUND` read back `ignore` in all 20 restricted steps and `allow` in all 12 controls.
+  - **Found, outside this order: Capacitor's driver misses a fetch that arrives after Android freezes the app.** MEASURED, `control-alarm` and `restricted-alarm` (the alarm due 105 s after `scheduleTask`), Capacitor only:
+    - Both processes were frozen 69.5 to 69.7 s after the `background` mark, about 71 s after HOME: the app's and the WebView's sandboxed renderer (`ActivityManager: freezing <pid>`). The driver's 4 s JS tick had stopped before that: its last came 58.6 to 58.8 s after HOME, and the next never did. About 60 s is when Android stops treating a backgrounded app as the previous app. INFERRED: the 60 s previous-app timeout, then the freezer's 10 s debounce.
+    - The alarm unfroze both (`sync unfroze … for 3`). Within 8 ms the SDK logged `- Background Fetch event received` and the plugin `Notifying listeners for event fetch`.
+    - The driver's `configure()` callback logged nothing through the capture, 21 s later: `eventAssertions` `configure@0=never-fired`. At the SDK, everything was green: fetchReceived 1, alarmsAtLift 1, deliveredAfterLiftMs 26.
+    - Cordova (also a WebView), Flutter and React Native froze the same way (Cordova's renderer too), yet took the event 4 to 17 ms after the SDK.
+    - NOT CHECKED: whether Capacitor's event is delayed until the app resumes, or lost; and whether a JobScheduler fetch on Capacitor meets the same after about 70 s in the background. Its own investigation, not this order (offered as a new work order).
+  - **Reversal: the alarm steps went from 60 s to 20 s.** `control-alarm` and `restricted-alarm` now schedule `delay: 20000`, as the job steps do. Their lift is 38 s after the `background` mark, as `restricted-task`'s, and their window is 50 s. So every delivery and lift in the scenario falls within 45 s of HOME, before the freezer. At 60 s the alarm steps measured the freezer on Capacitor, not the restriction. Re-swept at the pins on the new timing: the next entry.
+- 2026-12-14 — **Re-swept at the current pins on the final timing: sweep `20261214-161415`** (`restricted-android`, four bridges, Lab1 and Lab2, 16 min). The D5 (a) record.
+  - **Setup:** as `20261214-155159` (FIX, native `4.1.1-master-399765c`, plugins at their pins, all clean), with the alarm steps at 20 s.
+  - **All 12 controls passed.**
+  - **All 20 restricted steps were red only where predicted:**
+    - `status#0` `want-1-got-2` and configureStatus `2`.
+    - On Cordova's five, also configureOutcome `ok` (the fix's: `rejected`).
+  - **Every row of the restriction itself was green, on every bridge:**
+    - Nothing was delivered before the lift.
+    - The held job, or the one blocked alarm, was named at the lift.
+    - It was delivered 19 to 26 ms after `lift-begin`, or 161 to 238 ms where a headless process started.
+  - The 20 s alarms ran 35.0 s after `scheduleTask`, their window's end. Capacitor's JS took the control alarm 6 ms after the SDK.
+  - The 60 s captures of the previous sweep (`control-alarm` and `restricted-alarm`, all four bridges), which this sweep overwrote, were copied to this session's scratchpad (`/private/tmp/claude-501/s/170262286666/scratchpad/freezer-evidence-20261214-155159/`), which does not survive a reboot. Two copies are mixed: React Native's and Capacitor's `control-alarm` were copied after this sweep had begun on them. Their `after-trigger.png` and `top-activity.txt` are this sweep's, and their `summary.txt` is gone; their `logcat.txt` and `run.json` are 155159's. The previous entry's figures come from the logcats and the original summaries.
+- 2026-12-14 — **The fix in the lab: label `4.1.1-WO-015-dirty`, variant `WO-015`.**
+  - **The label:** published by `labs/harness/publish_native_fetch.sh` from `native/background-fetch`'s own working tree on the fix branch. Provenance: commit `916231c`, `dirty: yes`. AAR sha256 `559d10ef…` (FIX's is `74b20be4…`). `javap` shows `STATUS_RESTRICTED`, `STATUS_DENIED` and the `isBackgroundRestricted()` call in its `BackgroundFetch.status()`.
+  - **The variant** (`labs/harness/variants/WO-015.yaml`):
+    - It has no `native_source`, so `./labkit setup` stops on a missing label (`lab_setup.py:423-425`) instead of building unfixed code under its name.
+    - The plugins are each bridge's checkout. React Native's and Capacitor's are on their fix branches with `configure()` changed. React Native's branch is `origin/master` `ed5e6c9`, not the pin `83ee524`: they differ only in CHANGELOG.md and package.json (4.5.1).
+  - **Sweep `20261214-163123`** (`restricted-android`, React Native, Capacitor and Cordova, Lab1): **all PASS, 24 of 24 steps.**
+    - configureStatus `1` in every restricted step on React Native and Capacitor, and `2` in every control.
+    - `status#0` answered `1` (`app=ret id=status#0 … value=1`).
+    - Held work was delivered 22 to 36 ms after the lift, or 148 to 245 ms where a headless process started.
+    - Cordova's `configure()` rejected in each restricted step (configureOutcome `event-arm=rejected`, or `boot=rejected` where the boot configures). Its callback still took the held events after the lift: eventAssertions `ok` in `restricted-task` and `restricted-alarm`, driverEvents `fetch=1` in `restricted-periodic`, both deliveries in `restricted-foreground`.
+  - **Flutter is swept after the soak** (next entries). The soak runs on Flutter at FIX, on Lab2, beside these sweeps on Lab1. One bridge's app cannot be built for two variants at once: its stamp is `<apk>.lab-stamp`, beside the shared build (`run.py:276-278`).
+  - **Preflights green:** `scripts/preflight.sh` in types, React Native, Capacitor and Cordova, each on its fix branch with this order's changes. Each tree held only those changes after its preflight. Notes:
+    - types and Cordova installed with `npm ci --offline`.
+    - React Native commits no lockfile; it installed with `npm install --offline --no-package-lock`.
+    - No package was downloaded. Each preflight reads the registry's metadata by design, to compare with the published version.
+  - **Docs written from the measured tier** (reworded after the review: the review's entry):
+    - types: `src/BackgroundFetch.ts` and `src/types.ts`.
+    - docforge: `BackgroundFetch.status.yaml`, whose Kotlin example gets a `STATUS_DENIED` branch, and both constants' descriptions and `kotlin:` signatures.
+    - Capacitor's JSDoc.
+    - Cordova's README `status` note.
+    - `api-smoke.yaml`'s prose.
+    - Flutter's Dart doc waits for the soak, which runs on Flutter's checkout.
+- 2026-12-14 — **The Android suite on the fix: sweep `20261214-165603`** (variant `WO-015`, React Native, Capacitor and Cordova, Lab1, 46 min): **PASS 42 of 42**. That is the 14 Android scenarios on each bridge; the 7 iOS scenarios read n/a.
+  - The Capacitor and Cordova checkouts already held their doc edits, so this sweep ran the code as it will be committed.
+  - FIX's Android suite captures were all PASS, so the suite is as green as before on these three bridges. Flutter's suite follows the soak.
+- 2026-12-14 — **Manual: the Settings path, read as 2, 1, 2.** On Lab1 (`sdk_gphone64_arm64`, Android 16, SDK 36): the emulator's own Settings app, not a physical Pixel.
+  - **Setup:** the React Native lab app at the WO-015 build (device APK sha256 `25e9caca…` = the local build, whose stamp is WO-015's). Lab1 was held under the lab's own device claim (`devices.claim`) for the check.
+  - **The path:** Settings → Apps → Fetch RN Lab → App battery usage → **Allow background usage**. Android 15+ shows a switch there in place of the older Unrestricted / Optimized / Restricted choice; off is Restricted.
+  - **The readings:** each comes from a launch with one `status` hook (the driver's own `app=ret id=status#0` line).
+
+    | Step | App-op `RUN_ANY_IN_BACKGROUND` | `configure()` | `status()` |
+    |---|---|---|---|
+    | Freshly installed | default `allow` | `status=2` | `value=2` |
+    | Switch off | `ignore` | `status=1` | `value=1` |
+    | Switch back on | `allow` | `status=2` | `value=2` |
+
+  - **What it shows:** the switch sets the same app-op the lab sets with `cmd appops` (MEASURED: `ignore` with the switch off), and the app was not on the power allowlist. The app-op path the tier measures is the Settings path's.
+  - **Restored:** the app uninstalled, as the sweep had left Lab1, which also drops its app-op; HOME; the claim released.
+  - **The harness's install record** (`installed-emulator-5580-com.transistorsoft.fetchlab.react.json`) is not stale for the next run: `Adb.install` skips only when the device's `lastUpdateTime` also matches (`backends.py:714`), and an uninstalled package has none (`_last_update`, `:687-691`).
+- 2026-12-14 — **Reviewed: the lab tier, scenarios, native and bridges, docs, and this Log** (five dimensions, one adversarial verifier each; workflow `wf_3bf802bf-167`). 36 findings: 29 confirmed, 4 refuted, 3 unsettled.
+  - **The two that changed claims:**
+    - **The hold starts once the uid is idle, not when the app leaves the screen.** `areJobsRestricted` and `areAlarmsRestricted` exempt an active uid (`AppStateTrackerImpl.java:1171-1173`, `:1127-1129`). Android idles a backgrounded uid only after `BACKGROUND_SETTLE_TIME`, 60 s (`ActivityManagerConstants.java:253`; `OomAdjuster.java:3990`). The tier's `background` action idles it at once (`am make-uid-idle`), so the docs' "while the app is in the background" claimed more than the tier measured. MEASURED next entry; the docs now say "from about a minute after the app leaves the foreground".
+    - **Capacitor's callback after the freezer.** Two verifiers split on this; the evidence settles it. Android does release the held work at the lift: Capacitor's SDK and plugin logged it 26 ms after the lift, with the app frozen. Capacitor's JS misses any event that arrives once Android has frozen it, restricted or not (the unrestricted `control-alarm` missed it too). So Capacitor's CHANGELOG line now says Android *runs* the held fetch events at the lift, and does not promise the callback. The callback after the freezer is the separate investigation already offered.
+  - **The scenario now asserts what was measured.**
+    - `restricted-periodic`: deliveredAfterLiftMs `<2000`, fetchReceived 1, driverEvents `fetch=1`.
+    - `restricted-headless`: deliveredAfterLiftMs `<2000`, fetchReceived 1, headlessEvents.fetch 1, headlessCalls `finish:ok=1`, fetchFinished 1, jobFinished 1, appProcesses 2.
+    - These had been recorded (`any`), so a lift that delivered nothing would have passed. The values held in all seven captures: periodic 21 to 26 ms, headless 148 to 245 ms, one finish each.
+    - **Re-scored** with `labs/harness/summarize.py` against the tightened scenario: all 56 existing captures keep their verdicts. FIX: the 12 controls pass, and the 20 restricted steps are red only on `status#0` and configureStatus, plus configureOutcome on Cordova's five. WO-015: 24 of 24 pass.
+    - The FIX captures' own `summary.txt` files predate the tightening. They are the D5 (a) record at the pins, so they are not re-swept: React Native's and Capacitor's checkouts now hold the fix.
+  - **The description's other corrections:**
+    - The Settings claim now cites the manual check.
+    - `BackgroundFetch.status()` replaces the iOS class name.
+    - The hold is cited at `AppStateTrackerImpl.java:1183-1186`.
+    - The freezer is INFERRED as Capacitor's cause, while the restriction being no cause is MEASURED.
+    - The mark and lift times are the measured ones.
+  - **Selftest:** two checks now tell the pack's rule apart (WO-002's Log). Each was shown to fail with its rule deleted: mutants run on a copy of the harness. `./labkit selftest`: 245, PASS.
+  - **Other fixes:**
+    - The native line now names everything 4.1.2 changes without a plugin release: on all four bridges `status()` and `start()` answer `STATUS_DENIED` (each `start()` returns `adapter.status()`), Flutter's `configure()` resolves it, and Cordova's `configure()` rejects. The constants carry their `(WO-015)` anchor.
+    - Cordova's README `configure` row says it rejects on Android.
+    - `api-smoke.yaml`'s prose is qualified to 4.1.2 and Android 9+.
+    - `labs/README.md`'s example lift is 38 s.
+    - This Log's earlier entries were corrected in place, where the review showed them wrong.
+  - **Refuted, and why:**
+    - **"The soak's restricted step will read duplicateJobs 1."** A job rescheduled into an open window waits for the next JobScheduler check. The soak read 0 (next entries).
+    - **"Capacitor's docs promise the callback."** See above.
+    - **"The docs were written before the gates."** The soak has since recorded.
+    - **"Cordova's preflight predates its README note."** The `status` note went in at 16:56, before that preflight. The rewording since is covered by the preflights re-run on the final trees (below).
+- 2026-12-14 — **MEASURED: the restriction in the first minute, before Android idles the uid.** Lab1, held under the lab's own device claim. The React Native app at the WO-015 build, restricted (`ignore`, read back). Two one-shot tasks resolved at 18:05:22.5: A (`delay: 20000`) and B (`delay: 60000`). HOME 0.3 s later; no `make-uid-idle`. The uid record read every second:
+  - **`bg:` 1 s after HOME. Idle `bg:+1m0s963ms idle`**: Android idled the uid about 61 s after it left the foreground, as `BACKGROUND_SETTLE_TIME` says.
+  - **A ran while restricted:** `- Background Fetch event received: com.transistorsoft.fetchlab.task` 35.0 s after scheduling, its window's end. The uid was not yet idle.
+  - **B was held:**
+    - Its delay was satisfied (`earliest=-1m6s250ms`), with only `BACKGROUND_NOT_RESTRICTED` missing (`dumpsys jobscheduler` at the lift).
+    - It was delivered at the lift (`event=fetch n=3 taskId=com.transistorsoft.fetchlab.settle`), 126 s after scheduling.
+  - **So:** a restricted app's job runs if it comes due in the first minute after the app leaves the foreground, and is held once the uid is idle.
+  - **An artifact, not the order's:** A's job went unfinished (React Native's paused timers). The SDK's timeouts followed, and a rescheduled A ran again at the lift.
+  - **Restored:** the app uninstalled, the claim released.
+  - **Not a scenario step:** the tier's steps idle the uid at once. A `restricted-settle` step would make this a test (offered with the follow-ups).
+- 2026-12-14 — **D6 (b): `restricted-soak-android` recorded once,** Flutter at FIX, Lab2 (`./labkit run`, 16:31 to 18:17): **PASS, both steps.**
+  - **`control`:** the periodic fetch ran on its natural schedule, unrestricted, at 16:50:27 and 17:03:25.
+  - **`restricted`:** the `background` mark at 17:06:48, the app frozen at 17:07:57, then 35 minutes with nothing delivered (deliveredBeforeLift 0, historyBetweenMarks `-`).
+    - At the lift, job 999 was held past its deadline: `earliest=-20m5s117ms, latest=-5m5s117ms`, every constraint satisfied but `BACKGROUND_NOT_RESTRICTED`.
+    - It was delivered 28 ms after `lift-begin`, and to Flutter's Dart callback 5 ms later, with the app frozen for 34 minutes.
+    - Two more natural runs followed (18:00:32, 18:09:30). duplicateJobs 0.
+  - **The docs' event claims rest on this, on the tier, and on the first-minute entry.**
+  - **Flutter's Dart doc and CHANGELOG went in after the soak ended** (last edit 18:19:22). So the soak ran Flutter's checkout unchanged at `25d045b`.
+- 2026-12-14 — **The fix's label is now r2: `4.1.1-WO-015-r2-dirty`.**
+  - **Why:** the review's rewording touched comments in `BackgroundFetch.java` and the test. The line tables move, so a clean label built from the commit could not be byte-identical to r1 (`559d10ef…`).
+  - **r2:** published from the same tree (provenance: `916231c`, dirty yes, 18:19:28). AAR sha256 `61565831…`, the same bytecode as r1 in all 23 classes (`javap -c -p -constants`).
+  - **The variant names r2.** The suite sweep `20261214-165603` and sweep `20261214-163123` ran r1: the same code.
+  - **Re-checked on the final tree:**
+    - `./forge verify android`: 40 tests, 0 failed, the four WO015 tests passing.
+    - `flutter test` in the plugin: all passed.
+  - **A side effect, undone:** Flutter 3.50's `flutter pub get` rewrote the plugin's `analysis_options.yaml` ("Upgrading analysis_options.yaml to exclude build and platform directories"). Outside this order; restored with `git checkout`.
+  - **Not anchored:** the doc-comment text (types' JSDoc, Capacitor's `src/index.ts`, Cordova's README, the Dart docs) carries no `(WO-015)`. It is published API description, and earlier orders anchored only code comments and one `@deprecated` tag there. The code, the tests and every CHANGELOG line carry it.
+  - **The #583 reply draft** is revised to the measured facts and to D4's reach: the first minute, the Settings switch, the 35-minute hold. Not posted.
+- 2026-12-14 — **On the fix, all four bridges, both devices: sweep `20261214-182056`** (`restricted-android`, variant `WO-015` at r2, 16 min): **PASS, 32 of 32 steps.**
+  - **What it ran:** every build resolved `4.1.1-WO-015-r2-dirty`. The plugins were React Native `ed5e6c9`, Capacitor `1e1ebbd`, Cordova `6394125` and Flutter `25d045b`, each `+dirty` with this order's changes. No file in any plugin checkout or in native changed after 18:19:22, before the sweep's builds. So this sweep ran the trees as they will be committed.
+  - **Placement,** as in the D5 (a) record `20261214-161415`: React Native and Flutter on Lab1, Capacitor and Cordova on Lab2. With `20261214-163123`, Capacitor and Cordova have passed on both devices, and React Native and Flutter on Lab1 only. The two images are the same build (`sdk_gphone64_arm64`, Android 16, SDK 36).
+  - **The fix's answers:**
+    - configureStatus `1` in every restricted step on React Native, Capacitor and Flutter, and `2` in every control.
+    - Cordova's `configure()` rejected in each restricted step (`event-arm=rejected`, or `boot=rejected` where the boot configures), and its callback still took the held events.
+  - **The restriction, every bridge:**
+    - Nothing delivered before the lift, and no history row between the marks.
+    - The held work named at the lift: the task `-1681675378`, the periodic and headless job `999`, one blocked alarm.
+    - Delivered 21 to 27 ms after `lift-begin`, or 144 to 226 ms where the lift started a headless process.
+  - **Preconditions:** restrictionGate `null`/`null`, not allowlisted, and the app-op `ignore`, in all 20 restricted steps; `allow` in all 12 controls.
+  - **Every sweep's preconditions,** for the box:
+    - `20261214-155159` and `20261214-161415`: both devices, 20 of 20 restricted steps.
+    - `20261214-163123`: Lab1, 15 of 15. Read at the time; this sweep has since overwritten those captures.
+    - This sweep: 20 of 20.
+    - The soak's restricted step, on Lab2.
+  - **Preflights re-run on the final trees,** after the review's rewording: types, React Native, Capacitor and Cordova all PASS. Each tree held only this order's files afterwards.
+- 2026-12-14 — **Flutter's Android suite on the fix: sweep `20261214-183733`** (variant `WO-015` at r2, Lab1 and Lab2, 8.5 min): **PASS 14 of 14**; the 7 iOS scenarios n/a.
+  - Flutter `25d045b+dirty`, the checkout as it will be committed.
+  - FIX's Flutter Android suite captures were all PASS, so with `20261214-165603`'s 42 of 42 the suite is as green as before on all four bridges.
+  - **Every lab and test box is now ticked.** Open: #583's reply, which is Chris's to post.
+- 2026-12-14 — **Committed** on `fix/WO-015-android-status-background-restricted`, in this worktree's submodule clones only:
+  - native `3638115` (on `916231c`)
+  - React Native `82dbc77` (on `ed5e6c9`)
+  - Capacitor `6396f9d` (on `1e1ebbd`)
+  - Cordova `99b85eb` (on `6394125`)
+  - types `057cce1` (on `37deca5`)
+  - Flutter `856809b` (on `25d045b`)
+  - Not pushed, not merged, and no parent pointer moved. Until they are fetched or pushed, these commits exist only in this worktree's clones.
+  - Each commit holds exactly the tree swept in `20261214-182056` and `20261214-183733`, and checked by the preflights, `./forge verify android` and `flutter test`.
+  - **Status `verify`:** every lab and test box is ticked. Open: #583's reply, Chris's to post.

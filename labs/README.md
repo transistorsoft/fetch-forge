@@ -36,8 +36,8 @@ a vendored file. Each override names the vendored line it stands in for; `./labk
 **labkit's seams are hooks (bg-forge WO-191).** The vendored `labkit.py` loads
 [`harness/lab_product.py`](harness/lab_product.py) itself, at the end of its own definitions, and that calls
 `fetch_pack.register(labkit)`. It sets labkit's hooks: `SDK_LOG`, `EVIDENCE`, `CAPTURE_EXTRAS` (jobscheduler.txt),
-`HEADLESS_NAMES`, `NATIVE`, the implicit expectations, `job:` and `force_stop:` as `ACTION_HANDLERS` kinds, and fetch's
-metrics. labkit.py gets no post-import patch at all. `lab_product.py` is fetch's own, at a path bg-forge does not have.
+`HEADLESS_NAMES`, `NATIVE`, the implicit expectations, `job:`, `force_stop:` and (WO-015) `backgroundRestricted:` as
+`ACTION_HANDLERS` kinds, the `backgroundRestricted` step key, and fetch's metrics. labkit.py gets no post-import patch at all. `lab_product.py` is fetch's own, at a path bg-forge does not have.
 
 **The other vendored modules are patched (until Phase B).** `backends`, `run`, `sweep` and `lab_setup` have no
 such hook yet, so the pack still rebinds names in them after they are imported. `./labkit` exports two
@@ -172,12 +172,68 @@ counts the SDK, `point=headless` and `point=task-` lines of every other process;
 because bg-forge's headless metrics read those lines from every process and its contamination check
 does not see them.
 
+## The background restriction (Android, WO-015)
+
+A user can restrict an app's background activity (Settings' "Restricted" battery use). Android keeps that as the
+app-op `RUN_ANY_IN_BACKGROUND` (`ignore`), which `ActivityManager.isBackgroundRestricted()` reads, and holds the
+app's jobs and alarms while its uid is idle. `restricted-android` proves no fetch event fires then, and what
+`status()` answers; `restricted-soak-android` is its 106-minute soak on the natural schedule, recorded once. Neither
+is in the SUITE.
+
+```yaml
+steps:
+  - name: restricted-task
+    backgroundRestricted: true                                       # the app-op `ignore` before the launch
+    actions:
+      - {after: {api: "scheduleTask#1"}, delay_s: 2, background: true}   # HOME, then the uid idled and read back
+      - {after: {point: host}, delay_s: 38, backgroundRestricted: false} # the lift, mid-step
+```
+
+The lift comes 38 s after the `background` mark: past the 35 s at which JobScheduler would run the 20 s one-shot
+unrestricted (its delay alarm's window end, WO-015's Log). A lift before that would show "nothing before the lift"
+for a job that was not due yet.
+
+- **`backgroundRestricted: true`** (a step key, Android; the scenario excuses ios). Before every Android launch the
+  pack sets `RUN_ANY_IN_BACKGROUND` (a wrap of `run.set_accuracy`): `ignore` for this key, `allow` for every other
+  step, so a restriction an aborted run left is repaired by the next launch. Each set is read back with `cmd appops
+  get` (`RUN_ANY_IN_BACKGROUND: ignore`, `…: allow`, or the pruned `No operations.` / `Default mode: allow`), and a
+  set that does not take refuses the step. Before `ignore` it reads the preconditions: both `activity_manager` flags
+  (`bg_auto_restricted_bucket_on_bg_restricted`, `kill_bg_restricted_cached_idle`) `false` or `null`, and the app off
+  `dumpsys deviceidle whitelist`; otherwise nothing is held, and the step is refused. The app-op is set `allow`
+  again after the step's capture and at the run's end (a wrap of `Adb.close`).
+- **`background: true`** on Android presses HOME, waits until the app's uid reads background (` bg:` in `dumpsys
+  activity processes`' `UID states:`), sends `am make-uid-idle <pkg>`, and waits until it reads ` idle`. The
+  restriction holds only while the uid is idle. A read-back that fails refuses the step; the mark carries it
+  (`via=home uid=u0a297 procstate=LAST bg_ms=… idle=yes`).
+- **`kill: true`** now reads the uid back gone from `UID states:` (a killed app's uid is gone, not idle, and
+  `make-uid-idle` is never sent after it). A uid still listed 2 s later refuses the step.
+- **`backgroundRestricted: false`** is the lift, in a step that sets the key, once. It reads `dumpsys jobscheduler
+  <pkg>` and `dumpsys alarm` (kept as `lift-jobscheduler.txt` and `lift-alarm.txt`), writes `point=lift-begin`, then
+  sets `allow`, read back. Its mark carries what Android held: `held=` the app's jobs held while due (`Run time:
+  earliest=` not in the future, or forced by the step's own `job:`), `alarms=` the count of its `Pending user blocked
+  background alarms:`.
+- **Read on the lab image** (Android 16, 2026-12-14): `cmd jobscheduler run -f` of a restricted, idle app's job
+  answers `Running job [FORCED]` and the job does not run (`readyNotRestrictedInBg: false`); at the lift it runs at
+  once. FlexibilityController applies no constraints there (`fc_applied_constraints=0`).
+
+| Metric | Reads |
+|---|---|
+| `configureStatus` | the `status=` each configure() resolved, from the driver's `app=configure … outcome=ok status=<n>` (`2`; `-` when it rejected). Early, as `configureOutcome` |
+| `appOpAtLaunch` | `RUN_ANY_IN_BACKGROUND` as set and read back before the launch: `ignore` or `allow` (`restriction.txt`) |
+| `restrictionGate` | the preconditions read before a restricted launch, `<flag>=<value>,…,allowlisted=no`; `-` on an unrestricted step |
+| `jobsAtLift`, `alarmsAtLift` | the lift mark's `held=` and `alarms=`; `no-lift` without one |
+| `historyBetweenMarks` | JobScheduler's `Job history:` rows of the app's from the lift's read, later than the `background` (or `kill`) mark: `<jobId>:<START\|STOP>=n`; `-` for none, but only when the read still holds an older row of the app's (the history is a 100-event ring for the whole device), else `unread` |
+| `deliveredBeforeLift`, `deliveredAfterLiftMs` | the app's delivery lines (the SDK's `event received:`, the driver's `app=event=`, `point=headless`) before the `lift-begin` mark, and ms from it to the first after |
+
+`restriction.txt`, `lift-jobscheduler.txt` and `lift-alarm.txt` are raw, like `jobscheduler.txt`, and not committed.
+
 ## Host actions and metrics (iOS)
 
 (WO-002 phase 2a, D3) The Simulator has no JobScheduler and no usable BGTaskScheduler.  A fetch is fired the way
 SpringBoard sends one: `xcrun simctl push <udid> <bundle>` with `{"aps":{"content-available":1}}` makes it deliver
 UIKit's legacy background fetch, which the app's AppDelegate forwards to the SDK.  It works in the foreground,
-suspended, and not running.  Three action kinds, iOS only, so a scenario using one excuses android:
+suspended, and not running.  Three action kinds: `fire` and `terminate` are iOS only, so a scenario using one excuses
+android; `background` runs on Android too since WO-015 (below), with Android's own read-back:
 
 ```yaml
 actions:

@@ -1,0 +1,15 @@
+name: WO-015
+description: FIX with native at WO-015's fix — tsbackgroundfetch from fix/WO-015-android-status-background-restricted (Android only)
+# (WO-015) The variant the fix is proved on: native/background-fetch at the fix branch instead of 399765c, and each
+# bridge's own checkout, React Native's and Capacitor's on their fix/WO-015-android-status-background-restricted
+# branches (configure() resolves the SDK's status).  Android only: the fix touches BackgroundFetch.java alone, and a
+# sweep runs it with --os android.
+# native: 4.1.1-WO-015-r2-dirty, published by labs/harness/publish_native_fetch.sh from native/background-fetch's own
+#   working tree on the fix branch, uncommitted (labs/m2/.provenance/4.1.1-WO-015-r2-dirty.txt: dirty yes).  r2 is
+#   r1 (4.1.1-WO-015-dirty) with comments reworded: the same bytecode in all 23 classes (`javap -c`), other line
+#   tables.  No native_source: no commit builds it, so `./labkit setup` stops on a missing label
+#   (lab_setup.py:423-425) instead of building unfixed code under its name.  The fix's commit gets its own label, as
+#   WO-004's did.
+# plugin: `worktree`, as FIX: each bridge's own checkout, its commit and dirty flag in run.json's plugin_source.
+native: 4.1.1-WO-015-r2-dirty
+plugin: worktree

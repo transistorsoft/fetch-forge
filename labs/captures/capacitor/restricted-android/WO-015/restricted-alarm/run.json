@@ -1,0 +1,354 @@
+{
+ "label": "capacitor.restricted-android.WO-015.restricted-alarm",
+ "platform": "capacitor",
+ "os": "android",
+ "package": "com.transistorsoft.fetchlab.capacitor",
+ "scenario": "restricted-android",
+ "variant": "WO-015",
+ "step": "restricted-alarm",
+ "serial": "emulator-5582",
+ "evicted": null,
+ "foreignTransistorApps": null,
+ "native": "4.1.1-WO-015-r2-dirty",
+ "native_source": {
+  "branch": "fix/WO-015-android-status-background-restricted",
+  "commit": "916231c02e16b94594a5ca86a85a44a6e0b22b4a",
+  "dirty": "yes"
+ },
+ "channel": null,
+ "native_resolved": null,
+ "plugin": "default",
+ "plugin_source": {
+  "checkout": "capacitor/background-fetch",
+  "commit": "1e1ebbd5837c6487faeded4c714687c5a561f39a",
+  "dirty": "yes"
+ },
+ "device": {
+  "avd": "Lab2",
+  "model": "sdk_gphone64_arm64",
+  "os": "Android 16",
+  "sdk": "36",
+  "data_free_mb": 2107,
+  "display": "awake",
+  "fgs_timeout_ms": null,
+  "play_services": 263635035
+ },
+ "activity": ".MainActivity",
+ "process": null,
+ "settle": 10,
+ "after": 50,
+ "end": {
+  "policy": "window",
+  "ended": "window"
+ },
+ "timings": {
+  "install_s": 0.2,
+  "step_s": 62.1,
+  "t0": 1797290721.051,
+  "phases": {
+   "terminated": 0.025,
+   "swept": 0.047,
+   "neutral_pre": 0.096,
+   "accuracy": 0.25,
+   "permissions": 0.251,
+   "sleep_end": 0.251,
+   "log_begun": 0.369,
+   "launch_mark": 0.387,
+   "verdict_cleared": 0.407,
+   "launch": 0.836,
+   "settle_end": 10.841,
+   "trigger": 10.879,
+   "end": 61.944,
+   "runner_joined": 61.944,
+   "capture_mark": 61.97,
+   "pusher_joined": 61.97,
+   "log_ended": 61.991,
+   "log_written": 61.992,
+   "capture_extras": 62.014,
+   "db_pulled": 62.015,
+   "run_json": 62.067,
+   "judged": 62.181,
+   "verdict_pushed": 62.212,
+   "settled": 62.722,
+   "neutral_post": 62.8,
+   "terminated_post": 62.828
+  },
+  "calls": {
+   "_adb": {
+    "n": 17,
+    "s": 0.606,
+    "bg_n": 2,
+    "bg_s": 0.091
+   },
+   "_stop_stream": {
+    "n": 2,
+    "s": 0.002,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "app_op": {
+    "n": 3,
+    "s": 0.055,
+    "bg_n": 1,
+    "bg_s": 0.021
+   },
+   "app_uid": {
+    "n": 1,
+    "s": 0.047,
+    "bg_n": 1,
+    "bg_s": 0.047
+   },
+   "begin_log": {
+    "n": 1,
+    "s": 0.118,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "dismiss_stale_dialog": {
+    "n": 1,
+    "s": 0.022,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "end_log": {
+    "n": 1,
+    "s": 0.021,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "fire": {
+    "n": 1,
+    "s": 0.0,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "launch": {
+    "n": 1,
+    "s": 0.429,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "lift_restriction": {
+    "n": 1,
+    "s": 0.158,
+    "bg_n": 1,
+    "bg_s": 0.158
+   },
+   "location_accuracy": {
+    "n": 2,
+    "s": 0.045,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "mark": {
+    "n": 6,
+    "s": 0.145,
+    "bg_n": 3,
+    "bg_s": 0.063
+   },
+   "native_resolved": {
+    "n": 1,
+    "s": 0.0,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "network_default": {
+    "n": 2,
+    "s": 0.001,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "neutral": {
+    "n": 2,
+    "s": 0.126,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "peek": {
+    "n": 221,
+    "s": 0.147,
+    "bg_n": 221,
+    "bg_s": 0.147
+   },
+   "permissions": {
+    "n": 1,
+    "s": 0.0,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "push_verdict": {
+    "n": 4,
+    "s": 0.142,
+    "bg_n": 2,
+    "bg_s": 0.091
+   },
+   "restriction_gate": {
+    "n": 1,
+    "s": 0.055,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "sdk_db": {
+    "n": 1,
+    "s": 0.0,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "set_app_op": {
+    "n": 2,
+    "s": 0.077,
+    "bg_n": 1,
+    "bg_s": 0.042
+   },
+   "snapshot": {
+    "n": 1,
+    "s": 1.056,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "terminate": {
+    "n": 2,
+    "s": 0.052,
+    "bg_n": 0,
+    "bg_s": 0.0
+   },
+   "to_background": {
+    "n": 1,
+    "s": 1.596,
+    "bg_n": 1,
+    "bg_s": 1.596
+   },
+   "uid_state": {
+    "n": 7,
+    "s": 0.255,
+    "bg_n": 7,
+    "bg_s": 0.255
+   }
+  },
+  "dialogs": [],
+  "clock_offset_s": -5.446,
+  "clock_offset_rtt_s": 0.018,
+  "log_phases": {
+   "boot": 0.945
+  }
+ },
+ "measure_from": "launch",
+ "arm": {
+  "nonfinal": "end",
+  "post_settle": 0
+ },
+ "permissions": "grant",
+ "fresh": false,
+ "fresh_declared": false,
+ "prompt": [],
+ "revoke": [],
+ "dialog": [],
+ "swept": null,
+ "permission_flags": null,
+ "dialog_observer": null,
+ "moves": null,
+ "actions": [
+  {
+   "after": [
+    {
+     "api": "scheduleTask#1"
+    }
+   ],
+   "delay_s": 2,
+   "background": true
+  },
+  {
+   "after": [
+    {
+     "point": "host"
+    }
+   ],
+   "delay_s": 38,
+   "backgroundRestricted": false
+  }
+ ],
+ "host": {
+  "error": null,
+  "held_s": {
+   "action0": 0.26,
+   "action1": 4.196
+  },
+  "sent_s": {
+   "action0": 2.319,
+   "action1": 42.42
+  }
+ },
+ "network": {
+  "read": {
+   "wifi": "1",
+   "data": "1",
+   "powerSave": "0"
+  },
+  "default": {
+   "wifi": "1",
+   "data": "1",
+   "powerSave": "0"
+  },
+  "differs": [],
+  "put": false
+ },
+ "privacy": null,
+ "location_accuracy": {
+  "want": true,
+  "was": true,
+  "now": true
+ },
+ "config": {},
+ "lab_http": null,
+ "lab_http_script": null,
+ "driver": {
+  "stopOnTerminate": true,
+  "watch": false,
+  "noStart": false,
+  "persistGcp": false,
+  "tickGcp": false
+ },
+ "schedule": [],
+ "events": [
+  {
+   "subscribe": "configure",
+   "args": {
+    "minimumFetchInterval": 15,
+    "stopOnTerminate": true,
+    "enableHeadless": false,
+    "startOnBoot": false
+   },
+   "min": 1,
+   "max": 1,
+   "returns": {
+    "$": {
+     "type": "string",
+     "equals": "com.transistorsoft.fetchlab.task"
+    }
+   }
+  }
+ ],
+ "hooks": [
+  {
+   "api": "status",
+   "returns": {
+    "$": {
+     "type": "number",
+     "equals": 1
+    }
+   }
+  },
+  {
+   "api": "scheduleTask",
+   "args": {
+    "taskId": "com.transistorsoft.fetchlab.task",
+    "delay": 20000,
+    "periodic": false,
+    "forceAlarmManager": true
+   },
+   "outcome": "resolved"
+  }
+ ],
+ "year": 2026,
+ "when": "2026-12-14 18:26:23"
+}

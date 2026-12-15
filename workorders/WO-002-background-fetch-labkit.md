@@ -1359,3 +1359,29 @@ Use `fetch-forge/labs/` with a root `./labkit`, so bg-forge's commands and READM
   - **Re-swept** on native `4.1.1-WO-004-0670713` (the variants' label, still published: provenance commit `0670713`, clean) and React Native `065c6a1` (the tree of `master` `9383a60`, WO-013 merged): sweeps `20261117-094026` (WO-004) and `-094502` (WO-004-SPM), 6/6 each, Lab1 and Lab2.
   - **Re-scored:** 236 captures, 0 not PASS. Only the 26 WO-004 captures changed. selftest passes (206 checks).
   - **Verification:** the board is green and its captures are committed; the "Tier 1 board green" box stays open for its last clause, the full-window replay set under `labs/baselines/`, which is not saved yet.
+- 2026-12-14 — **The background-restriction tier, for WO-015 (D5 a: built and swept at the current pins before WO-015's fix).** On fetch-forge's `claude/triage-issue-583-bed664`, from `master` `5fd4483` plus WO-015's commit `5594f6d`. WO-015's Test plan defines the six pieces; this entry records how they sit in the lab.
+  - **`fetch_pack.py`** (no vendored file edited; vendor_check PASS):
+    - **Step key.** `backgroundRestricted` is added to `labkit.STEP_KEYS`. Per step it must be `true`, and the scenario must excuse ios (the `_validate_hooks` wrap). At the top level it is refused (a `labkit.scenario` wrap), since nothing copies a top-level key to the steps.
+    - **The app-op.** A wrap of `run.set_accuracy` calls `restrict()` before every Android launch: it sets `RUN_ANY_IN_BACKGROUND` (`ignore` or `allow`) and reads it back, and before `ignore` it reads the preconditions (restrictionGate).
+    - **The restores:** after the capture (`CAPTURE_EXTRAS`), and at the run's end (a wrap of `Adb.close`, which run.py's run-level `finally` calls).
+    - **New on `Adb`:** `app_op`, `set_app_op`, `restriction_gate`, `app_uid`, `uid_state`, `to_background` and `lift_restriction`.
+    - **Wrapped on `Adb`:** `kill`, which now reads the uid back gone.
+    - **Action kinds:** `background` now runs on Android too (`oses` `("android", "ios")`). `backgroundRestricted: false` is a new kind, the lift.
+    - **Eight new metrics:** configureStatus (early), appOpAtLaunch, restrictionGate, jobsAtLift, alarmsAtLift, historyBetweenMarks, deliveredBeforeLift, deliveredAfterLiftMs.
+    - Seams for each, in `./labkit pack`.
+  - **Correction:** `jobStops`'s docstring said the history "spans the device's life". It is one ring of 100 events for the whole device (`JobPackageTracker.java:43`, `:54-60`), so a busy device evicts the app's rows. The docstring now says so (WO-015's Test plan, piece 5).
+  - **`fetch_selftest.py`:** 38 new checks (244, PASS), and a 39th once `variants/WO-015.yaml` was added (`test_shipped`): 245. They cover:
+    - the parsers, over output read on the lab image;
+    - each device primitive and wrap, over a recorded shell stand-in, with no device;
+    - `restrict()` in each case;
+    - the capture files and restores;
+    - each metric's empty cases;
+    - six load refusals.
+    - After WO-015's review, two checks assert more, each shown to fail with its rule deleted (mutants run on a copy of the harness):
+      - The missing-ios-excuse refusal now matches the pack's own message. Without the excuse, the vendored `_validate_moves` also refuses the step's Android-only actions with "excuses ios", so the old match passed with the pack's rule gone.
+      - The failed `historyBetweenMarks` read now carries a history that scores `999:START=1` at exit 0, so only the exit code makes it `unread`.
+  - **Scenarios:** `restricted-android` (eight steps) and `restricted-soak-android` (D6 b, about 106 minutes a bridge). Neither is in `SUITE`: `restricted-android` reads red at the current pins until WO-015's release.
+  - **`labs/README.md`** gets a section on the restriction. `labs/.gitignore` ignores the three new raw files.
+  - **Measured:**
+    - React Native, Lab1: WO-015's Log (2026-12-14, "Calibrated").
+    - On Android, React Native's JS timers stop while its app is in the background, so the driver's `finish()` (a `setTimeout`) does not run there within the window: any backgrounded Android step. Not on iOS, where the same `finish()` ran in `ios-fetch-sim`'s backgrounded step (FIX, FIX-SPM, WO-004 and WO-004-SPM: fetchFinished 1).

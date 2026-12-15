@@ -2,7 +2,12 @@ id: BackgroundFetchStatus.STATUS_DENIED
 kind: constant
 description: |-
   The user explicitly disabled background behavior for this app or for the whole system.
+
+  On Android 9+, the user has restricted the app's background activity. From about a minute after the app leaves
+  the foreground, Android then runs none of its fetch events or scheduled tasks, and it runs the ones it held as
+  soon as the user lifts the restriction.
 signatures:
   ts: "static STATUS_DENIED: BackgroundFetchStatus = 1;"
   dart: "static const int STATUS_DENIED = 1;"
   swift: "case denied  // UIBackgroundRefreshStatus.denied"
+  kotlin: "BackgroundFetch.STATUS_DENIED"
