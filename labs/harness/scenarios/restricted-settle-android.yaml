@@ -1,0 +1,130 @@
+name: restricted-settle-android
+description: >
+  (WO-002, react-native-background-fetch#583) A background-restricted app's first minute in the background.  Android
+  holds a restricted app's jobs and alarms only while its uid is not active: idle, or gone with its process
+  (AppStateTrackerImpl.java:1183-1186; an active uid is exempt, :1171-1173 for jobs and :1127-1129 for alarms).  A
+  backgrounded uid idles BACKGROUND_SETTLE_TIME, 60 s, after it went background (ActivityManagerConstants.java:253,
+  OomAdjuster.java:3990; MEASURED `bg:+1m0s963ms idle` on Lab1, 2026-12-14).  restricted-android's `background: true`
+  idles the uid at once (`am make-uid-idle`), so its steps never see that minute.  This one does: `background: true,
+  forceIdle: false` presses HOME, reads the uid back background and not idle, and leaves it to idle on Android's own
+  clock.
+
+  THE STEP: two one-shot tasks (scheduleTask, JobScheduler), scheduled together while the app is on screen, HOME 2 s
+  later.  JobScheduler's delay alarm is one non-exact alarm for every job on the device, re-armed each time it fires,
+  its window 75% of the time from its arming to its trigger (TimeController.java:390-392, AlarmManagerService.java:
+  1352-1363); a job whose delay would not make it ready, a held one, arms nothing.
+    * early, delay 20 s: its alarm, armed at scheduleTask, fires 20 to 35 s after it (MEASURED 35.0 s:
+      restricted-android's control), about 18 to 33 s after HOME, while the uid is still active.  So it runs although
+      the app is restricted: delivered before the lift (fetchTallyBeforeLift), and JobScheduler's own history has its
+      run between the `background` mark and the lift's read (historyBetweenMarks).
+    * late, delay 75 s: never runnable before 75 s after scheduleTask, and the uid idles about 61 s after HOME, 63 s
+      after scheduleTask (MEASURED 61.1 s: the stop below).  So it is held: the lift's read names it held while due
+      (jobsAtLift: its earliest run time past), and it is delivered only after the lift (fetchTallyAfterLift).
+  The lift comes 133 s after the `background` mark, past 1.75 times late's delay (131.25 s after scheduleTask), the
+  latest its own alarm could have fired unrestricted.  First MEASURED by hand (React Native, Lab1, 2026-12-14,
+  WO-015's Log): a 20 s task ran 35.0 s after scheduling while restricted, and a 60 s one was held, with only
+  BACKGROUND_NOT_RESTRICTED unsatisfied, until the lift.  Calibrated on Lab1 with React Native at FIX (2026-12-15,
+  WO-002's Log): HOME 2.3 s after scheduleTask, the uid background and not idle 1.2 s after it; early delivered 35.5 s
+  after scheduleTask; the lift 137.0 s after it; late delivered 22 ms after the mark, the process having been frozen
+  3.5 s before it (`sync unfroze` 18 ms after `point=lift-begin`).
+
+  React Native: the driver's finish() is a 1000 ms setTimeout and React Native pauses JS timers in the background
+  (restricted-android), so early is still running when the uid idles.  JobScheduler then stops it, reason
+  `constraints` in its history (MEASURED 61.1 s after HOME): onStopJob, which the SDK answers with a timeout,
+  jobFinished(false) and `true` (FetchJobService.java:64-76), and Android 16 reschedules it (MEASURED: `earliest=none`
+  at the lift's read).  So early is held with late (jobsAtLift names both) and runs again at the lift, and there
+  deliveredAfterLiftMs reads early's run, not late's (late's own, 19-24 ms, is read from the log).  The SDK's own 60 s timer
+  (BGTask MAX_TIME) is not cancelled by that stop, so the driver gets a second timeout for the same run, 60.0 s after
+  its delivery (fetchTimeouts 2, MEASURED; WO-002's Log).  React Native's finish rows are recorded.
+
+  Deliveries are counted from the SDK's line (`- Background Fetch event received: <taskId>`), by taskId, split at the
+  lift's mark (fetchTallyBeforeLift, fetchTallyAfterLift), not from the driver's.  Android freezes a cached app about
+  70 s after its last job ends (after HOME, if none ran: restricted-android's alarm steps): on React Native here 70.1
+  s after early's stop, 131 s after HOME.  On Capacitor a delivery after the freeze reaches the SDK and the plugin and
+  not the driver's JS: an alarm (restricted-android's description), and late here.  So `events:` asserts only the
+  first delivery, the early task.
+
+  MEASURED on all four (2026-12-15, FIX, sweeps 20261215-100431 and -102127 on Lab1 and Lab2, and Cordova once more on
+  Lab1): early delivered 32.7-32.9 s after HOME.  On Capacitor, Flutter and Cordova it finished 1.0-1.9 s later, long
+  before the uid idles, so nothing is stopped (fetchTimeouts 0, jobStopped 0) and jobsAtLift names late alone; each app
+  was frozen 70.0-70.1 s after that finish, 103.7-104.9 s after HOME.  Late was delivered 19-43 ms after the lift.
+  Flutter finished it 1.0 s later (2 and 2).  Capacitor's driver JS did not get it (one `app=event=fetch`): one finish.
+  Cordova's did, and armed finishPer's 1000 ms setTimeout, which had not run 24 s later, when the window closed (on
+  Lab2 the app logged nothing more before the harness stopped it): one finish, on both devices.  The driver's 500 ms
+  beat, a setInterval, wrote its last line about 60 s after HOME on both WebView bridges (Cordova 59.8-60.7 s,
+  Capacitor 60.3-60.8 s), about 44 s before the freeze, and never again.  In restricted-android, whose `background: true` idles
+  the uid at once, it ran to each window's end, 58-59 s after HOME, restricted or not, so neither the restriction nor
+  an idle uid stops it within that time.  What stops a WebView's timers about a minute after HOME, and keeps them
+  stopped after the lift wakes the app, is NOT CHECKED.
+
+  Outside restricted-android: that scenario asserts status() 1 in every restricted step, so it reads red until
+  tsbackgroundfetch 4.1.2 (WO-015).  This one asserts no status and reads the same on either; configureOutcome and
+  configureStatus are recorded (Cordova's configure() rejects for a restricted app from WO-015's fix on).  Its step is
+  three times as long as theirs, about 160 s.  Not in the SUITE.
+platforms: [react-native, capacitor, flutter, cordova]
+not_applicable:
+  ios: "2026-12-15 — the background restriction is Android's: the app-op RUN_ANY_IN_BACKGROUND, and the idling of
+    an app's uid 60 s after it leaves the foreground (WO-002, WO-015)."
+measure_from: launch
+steps:
+  - name: restricted-settle
+    backgroundRestricted: true
+    settle: 10
+    # 160 s: the whole chain, 12 (the first batch) + 2 + 5 (the background read) + 133 + 4 (the lift's reads) + 4 (a
+    # tick).  The load check counts the lift from the first batch (a `point` condition), not from the `background`
+    # mark it waits for, and would accept after: 143.  MEASURED: the lift sent 137.2 s after launch, 23 s to spare.
+    after: 150
+    hooks:
+      - api: scheduleTask
+        args: {taskId: com.transistorsoft.fetchlab.early, delay: 20000, periodic: false}
+        outcome: resolved
+      - api: scheduleTask
+        args: {taskId: com.transistorsoft.fetchlab.late, delay: 75000, periodic: false}
+        outcome: resolved
+    events:
+      - subscribe: configure
+        args: {minimumFetchInterval: 15, stopOnTerminate: true, enableHeadless: false, startOnBoot: false}
+        min: 1
+        returns: {$: {type: string, equals: com.transistorsoft.fetchlab.early}}
+    actions:
+      - {after: {api: "scheduleTask#1"}, delay_s: 2, background: true, forceIdle: false}
+      - {after: {point: host}, delay_s: 133, backgroundRestricted: false}
+    expect:
+      crashes: 0
+      configureOutcome: any
+      configureStatus: any
+      appOpAtLaunch: ignore
+      restrictionGate: any
+      jobsRegistered: "-1681913681,-606182790,999"
+      historyBetweenMarks: "-606182790:START=1,-606182790:STOP=1"
+      jobsAtLift: "-1681913681"
+      alarmsAtLift: 0
+      fetchTallyBeforeLift: "com.transistorsoft.fetchlab.early=1"
+      fetchTallyAfterLift: "com.transistorsoft.fetchlab.late=1"
+      deliveredAfterLiftMs: "<2000"
+      fetchReceived: 2
+      fetchTally: "com.transistorsoft.fetchlab.early=1,com.transistorsoft.fetchlab.late=1"
+      fetchFinished: 2
+      jobFinished: 2
+      fetchTimeouts: 0
+      jobStopped: 0
+      jobStops: any
+      jobIds: any
+      duplicateJobs: 0
+      headlessEvents.fetch: 0
+    platform_expect:
+      # Early is stopped when the uid idles, held with late, and run again at the lift (the description).
+      react-native:
+        jobsAtLift: "-1681913681,-606182790"
+        fetchTallyAfterLift: "com.transistorsoft.fetchlab.early=1,com.transistorsoft.fetchlab.late=1"
+        fetchReceived: 3
+        fetchTally: "com.transistorsoft.fetchlab.early=2,com.transistorsoft.fetchlab.late=1"
+        fetchFinished: any
+        jobFinished: any
+        fetchTimeouts: 2
+        jobStopped: 1
+      # Late comes after the freeze and reaches the SDK and the plugin, not the driver's JS, so only early finishes.
+      capacitor: {fetchFinished: 1, jobFinished: 1}
+      # Late reaches the driver's JS, but the WebView's timers have stopped, so its finish does not run (the
+      # description): only early finishes.
+      cordova: {fetchFinished: 1, jobFinished: 1}

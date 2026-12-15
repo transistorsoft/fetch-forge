@@ -1383,6 +1383,40 @@ def test_restriction(tmp):
                          "refused: background: uid u0a297 of p is not idle",
                          "refused: background: uid u0a297 of p is not idle",
                          "refused: background: p is not installed"])
+        labkit.device_call = sh = bg([UID_TOP, UID_BG, UID_IDLE])
+        said = dev.to_background({"package": "p"}, False)
+        check("WO002 Adb.to_background, forceIdle false: HOME and the uid read until background, then no make-uid-idle "
+              "and no further read (the third record, idle, is never asked for); the mark says idle=no",
+              (re.sub(r"bg_ms=\d+", "bg_ms=N", said), [c.split(" ")[0] if c.startswith("dumpsys") else c for c in sh.calls]),
+              ("background via=home uid=u0a297 procstate=LAST bg_ms=N idle=no",
+               ["cmd package list packages -U p", "input keyevent KEYCODE_HOME", "dumpsys", "dumpsys"]))
+        check("WO002 Adb.to_background, forceIdle false: bg_ms is in ms (one 0.2 s poll here)",
+              int(re.search(r"bg_ms=(\d+)", said).group(1)) >= 150, True)
+        labkit.device_call = bg([UID_TOP, UID_CHANGE_IDLE])
+        check("WO002 Adb.to_background, forceIdle false: a record whose last change was to idle (`change:idle`) is not "
+              "idle now", re.sub(r"bg_ms=\d+", "bg_ms=N", attempt(lambda: dev.to_background({"package": "p"}, False))),
+              "background via=home uid=u0a297 procstate=LAST bg_ms=N idle=no")
+        refusals = []
+        for dumps in ([UID_TOP], [None], [UID_IDLE]):
+            labkit.device_call = sh = bg(dumps)
+            refusals.append((re.sub(r"(not background|left UID states|already idle).*", r"\1",
+                                    attempt(lambda: dev.to_background({"package": "p"}, False))),
+                             "am make-uid-idle p" in sh.calls))
+        check("WO002 Adb.to_background, forceIdle false, refuses: never background, gone after HOME, already idle with "
+              "no make-uid-idle sent (the minute the step measures is gone); none sends make-uid-idle", refusals,
+              [("refused: background: uid u0a297 of p is not background", False),
+               ("refused: background: uid u0a297 of p left UID states", False),
+               ("refused: background: uid u0a297 of p is already idle", False)])
+        labkit.device_call = sh = Shell([])
+        check("WO002 Simctl.to_background refuses forceIdle false before it calls the Simulator",
+              (attempt(lambda: backends.Simctl("UDID-1").to_background({"package": "p"}, False)).split(";")[0], sh.calls),
+              ("refused: background: `forceIdle: false` leaves an Android uid to idle on its own", []))
+        handed = []
+        fake = types.SimpleNamespace(to_background=lambda plat, force_idle=True: handed.append(force_idle) or "bg")
+        for item in ({"background": True}, {"background": True, "forceIdle": False}):
+            labkit.ACTION_HANDLERS["background"].run(fake, item, {"package": "p"}, None)
+        check("WO002 the background action hands forceIdle to the device: True without it, False with it", handed,
+              [True, False])
 
         kills = []
         for dumps in ([UID_BG, None], [UID_BG]):
@@ -1582,6 +1616,32 @@ def test_restriction(tmp):
     check("WO015 configureStatus: '-' when configure() rejected (Cordova's on a restricted app, once fixed)",
           labkit.METRICS["configureStatus"](c), "-")
     check("WO015 configureStatus is early, as configureOutcome", "configureStatus" in labkit.EARLY_METRICS, True)
+    settle = base[:6] + [
+        L(2.0, "I", "LAB     ", 999, "point=host i=0 action=background via=home uid=u0a297 procstate=LAST bg_ms=900 "
+                                     "idle=no sent_ms=1000 done_ms=2000 mark_ms=2001"),
+        L(10.0, "D", "TSBackgroundFetch", 200, "- Background Fetch event received: com.lab.early"),
+        L(10.01, "I", "ReactNativeJS", 200, "LAB app=event=fetch n=1 taskId=com.lab.early"),
+        L(11.0, "D", "TSBackgroundFetch", 300, "- Background Fetch event received: com.lab.foreign")]
+    c = capture("settle", settle + lift + [L(20.32, "D", "TSBackgroundFetch", 200,
+                                             "- Background Fetch event received: com.lab.early")] + end)
+    tallies = ("fetchTallyBeforeLift", "fetchTallyAfterLift")
+    check("WO002 fetchTallyBeforeLift / fetchTallyAfterLift: the SDK's deliveries by taskId, split at point=lift-begin; "
+          "the driver's line and another process's not counted, so the two together are fetchTally",
+          [labkit.METRICS[n](c) for n in tallies + ("fetchTally",)],
+          ["com.lab.early=1", "com.lab.early=1,com.lab.task=1", "com.lab.early=2,com.lab.task=1"])
+    check("WO002 fetchTallyBeforeLift / fetchTallyAfterLift: '-' for a side with none; no-lift without the mark",
+          [labkit.METRICS[n](c) for c in (capture("settle-held", base + lift + end), capture("settle-nolift", settle + end))
+           for n in tallies], ["-", "com.lab.task=1", "no-lift", "no-lift"])
+    c = capture("settle-edge", settle + lift[:1] + [L(20.0, "D", "TSBackgroundFetch", 200,
+                                                      "- Background Fetch event received: com.lab.edge")] + lift[1:] + end)
+    check("WO002 fetchTallyBeforeLift / fetchTallyAfterLift: a delivery stamped at the lift-begin mark counts after it, "
+          "as deliveredAfterLiftMs reads it (0 ms)", [labkit.METRICS[n](c) for n in tallies + ("deliveredAfterLiftMs",)],
+          ["com.lab.early=1", "com.lab.edge=1,com.lab.task=1", 0])
+    c = capture("settle-past", settle + lift + end + [L(31.0, "D", "TSBackgroundFetch", 200,
+                                                         "- Background Fetch event received: com.lab.after")])
+    check("WO002 fetchTallyBeforeLift / fetchTallyAfterLift read the window only, as fetchTally: an SDK line after "
+          "point=capture is not counted", [labkit.METRICS[n](c) for n in tallies + ("fetchTally",)],
+          ["com.lab.early=1", "com.lab.task=1", "com.lab.early=1,com.lab.task=1"])
 
     # ---- the scenario rules
     restricted = """
@@ -1619,6 +1679,42 @@ steps:
                                        "      - {after: {point: host}, delay_s: 10, backgroundRestricted: false}\n"
                                        "      - {after: {point: host}, delay_s: 12, backgroundRestricted: false}\n", "wr6")],
           [True] * 6)
+    home = """
+description: fetch selftest, forceIdle (never run on a device)
+measure_from: launch
+steps:
+  - name: home
+    settle: 10
+    after: 30
+    events:
+      - {subscribe: configure, args: {minimumFetchInterval: 15, stopOnTerminate: true}, returns: {"$": {type: string}}}
+    actions:
+      - {after: {armed: configure@0}, delay_s: 2, background: true, forceIdle: false}
+    expect: {fetchTallyBeforeLift: no-lift}
+"""
+    check("WO002 forceIdle false loads beside `background: true` in a restricted scenario",
+          load("delay_s: 2, background: true}", "delay_s: 2, background: true, forceIdle: false}", "fi1"), "loads")
+    check("WO002 refused: forceIdle true, forceIdle on another kind of action, and forceIdle where ios is not excused "
+          "(the same step without it loads: `background` is iOS's too)",
+          ["`forceIdle:` is false" in load("background: true}", "background: true, forceIdle: true}", "fi2"),
+           "belong" in load("delay_s: 2, job: 999}", "delay_s: 2, job: 999, forceIdle: false}", "fi3"),
+           "leaves an Android uid to idle on its own" in (refused(lambda: load_scenario(tmp, home, "fi4")) or ""),
+           refused(lambda: load_scenario(tmp, home.replace(", forceIdle: false", ""), "fi5")) or "loads"],
+          [True, True, True, "loads"])
+    ok = labkit.ACTION_HANDLERS["background"].validate
+    check("WO002 background's validate budgets BACKGROUND_S for forceIdle false, the read it waits for; nothing without",
+          [ok("at", {"background": True}, {}), ok("at", {"background": True, "forceIdle": False}, {})],
+          [0, fetch_pack.BACKGROUND_S])
+    check("WO002 background's validate still refuses `background: false`, with forceIdle or without",
+          ["`background:` is true" in (refused(lambda: ok("at", {"background": False}, {})) or ""),
+           "`background:` is true" in (refused(lambda: ok("at", {"background": False, "forceIdle": False}, {})) or "")],
+          [True, True])
+    second = home.replace("      - {after: {armed: configure@0}, delay_s: 2, background: true, forceIdle: false}\n",
+                          "      - {after: {armed: configure@0}, delay_s: 2, background: true}\n"
+                          "      - {after: {point: host}, delay_s: 2, background: true, forceIdle: false}\n")
+    check("WO002 refused: forceIdle on a later action, where ios is not excused",
+          (second != home, "leaves an Android uid to idle on its own" in (refused(lambda: load_scenario(tmp, second, "fi6"))
+                                                                         or "")), (True, True))
 
 
 def test_seams():

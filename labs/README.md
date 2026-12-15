@@ -177,8 +177,8 @@ does not see them.
 A user can restrict an app's background activity (Settings' "Restricted" battery use). Android keeps that as the
 app-op `RUN_ANY_IN_BACKGROUND` (`ignore`), which `ActivityManager.isBackgroundRestricted()` reads, and holds the
 app's jobs and alarms while its uid is idle. `restricted-android` proves no fetch event fires then, and what
-`status()` answers; `restricted-soak-android` is its 106-minute soak on the natural schedule, recorded once. Neither
-is in the SUITE.
+`status()` answers; `restricted-soak-android` is its 106-minute soak on the natural schedule, recorded once;
+`restricted-settle-android` (WO-002) watches the first minute after HOME, before the uid idles. None is in the SUITE.
 
 ```yaml
 steps:
@@ -205,6 +205,13 @@ for a job that was not due yet.
   activity processes`' `UID states:`), sends `am make-uid-idle <pkg>`, and waits until it reads ` idle`. The
   restriction holds only while the uid is idle. A read-back that fails refuses the step; the mark carries it
   (`via=home uid=u0a297 procstate=LAST bg_ms=… idle=yes`).
+- **`forceIdle: false`** beside `background: true` (WO-002, Android; the scenario excuses ios) sends no
+  `make-uid-idle`: the uid is read back background and not idle (`idle=no` in the mark), and Android idles it on
+  its own clock, 60 s after it went background. Until then the restriction spares it, so a restricted app's job
+  that comes due runs (`restricted-settle-android`). A uid that already reads idle refuses the step. It budgets
+  the 5 s background read beyond its `delay_s`, for its own span only: the load check starts an action that waits
+  on `{point: host}` at the first batch, not at this action's end, so the step's window has to leave room for the
+  chain itself (`restricted-settle-android`'s does, to the second).
 - **`kill: true`** now reads the uid back gone from `UID states:` (a killed app's uid is gone, not idle, and
   `make-uid-idle` is never sent after it). A uid still listed 2 s later refuses the step.
 - **`backgroundRestricted: false`** is the lift, in a step that sets the key, once. It reads `dumpsys jobscheduler
@@ -224,6 +231,7 @@ for a job that was not due yet.
 | `jobsAtLift`, `alarmsAtLift` | the lift mark's `held=` and `alarms=`; `no-lift` without one |
 | `historyBetweenMarks` | JobScheduler's `Job history:` rows of the app's from the lift's read, later than the `background` (or `kill`) mark: `<jobId>:<START\|STOP>=n`; `-` for none, but only when the read still holds an older row of the app's (the history is a 100-event ring for the whole device), else `unread` |
 | `deliveredBeforeLift`, `deliveredAfterLiftMs` | the app's delivery lines (the SDK's `event received:`, the driver's `app=event=`, `point=headless`) before the `lift-begin` mark, and ms from it to the first after |
+| `fetchTallyBeforeLift`, `fetchTallyAfterLift` | `fetchTally`'s `taskId=n` counts, from the SDK's `event received:` lines only, before the `lift-begin` mark and at or after it; `no-lift` without one. The SDK writes its line even when the driver's JS is frozen (WO-002) |
 
 `restriction.txt`, `lift-jobscheduler.txt` and `lift-alarm.txt` are raw, like `jobscheduler.txt`, and not committed.
 
