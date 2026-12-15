@@ -24,6 +24,10 @@ const status = await BackgroundFetch.configure(
 console.log("[BackgroundFetch] configure status:", status);
 ```
 
+<!-- (WO-017) -->
+!!! warning "Android: the page is frozen in the background"
+    A minute after your app leaves the screen, Android's WebView freezes your page: timers and network responses wait until the user opens your app again, so call `finish(taskId)` in your timeout callback before any `await`. See [Setup](setup.md#the-page-is-frozen-in-the-background).
+
 ## Scheduling a Custom Task
 
 ```javascript

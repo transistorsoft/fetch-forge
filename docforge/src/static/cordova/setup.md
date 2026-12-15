@@ -44,4 +44,12 @@ If you intend to execute custom tasks via `BackgroundFetch.scheduleTask`, you mu
 !!! note
     The base identifier `com.transistorsoft.fetch` is registered automatically by the plugin — you do **not** need to add it to `config.xml`.
 
+## Android Setup
+
+No additional Android setup is required.
+
+### The page is frozen in the background
+
+{{> android-webview-freeze.md }}
+
 

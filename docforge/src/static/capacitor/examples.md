@@ -27,6 +27,10 @@ const status = await BackgroundFetch.configure(
 console.log("[BackgroundFetch] configure status:", status);
 ```
 
+<!-- (WO-017) -->
+!!! warning "Android: the page is frozen in the background"
+    Set `android.useLegacyBridge: true`, or your callbacks wait until the user opens your app. A minute after your app leaves the screen, Android's WebView freezes your page: timers and network responses then wait for the user too, so call `finish(taskId)` in your timeout callback before any `await`. See [Setup](setup.md#uselegacybridge).
+
 ## Scheduling a Custom Task
 
 ```typescript
