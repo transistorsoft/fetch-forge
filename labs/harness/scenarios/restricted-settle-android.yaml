@@ -35,7 +35,9 @@ description: >
   at the lift's read).  So early is held with late (jobsAtLift names both) and runs again at the lift, and there
   deliveredAfterLiftMs reads early's run, not late's (late's own, 19-24 ms, is read from the log).  The SDK's own 60 s timer
   (BGTask MAX_TIME) is not cancelled by that stop, so the driver gets a second timeout for the same run, 60.0 s after
-  its delivery (fetchTimeouts 2, MEASURED; WO-002's Log).  React Native's finish rows are recorded.
+  its delivery (fetchTimeouts 2, MEASURED at 399765c; WO-002's Log).  (WO-016) The fix cancels that timer at the stop:
+  React Native's row pins the fix's fetchTimeouts 1, so FIX (399765c) reads red there, 2, until FIX's native carries
+  WO-016.  React Native's finish rows are recorded.
 
   Deliveries are counted from the SDK's line (`- Background Fetch event received: <taskId>`), by taskId, split at the
   lift's mark (fetchTallyBeforeLift, fetchTallyAfterLift), not from the driver's.  Android freezes a cached app about
@@ -57,10 +59,24 @@ description: >
   an idle uid stops it within that time.  What stops a WebView's timers about a minute after HOME, and keeps them
   stopped after the lift wakes the app, is NOT CHECKED.
 
+  THE SECOND STEP, restricted-settle-withheld (WO-016): the same chain with every finish withheld (extras withholdFinish,
+  finishOnTimeout false), so on every bridge early is still running when the uid idles, and JobScheduler stops it
+  (WO-016's D4: this uid-idle stop, about 61 s after HOME; early was delivered about 33 s after HOME).  At 399765c the
+  stop's timeout leaves early's own timer armed, and it times the run out again 60 s after its delivery, about 32 s
+  after the stop: fetchTimeouts 2 (MEASURED on all four at FIX, sweep 20261215-114741: 60.000-60.017 s after the
+  delivery).  On WO-016's fix the stop cancels it (fetchTimeouts 1), and early's retry, delivered at the lift, releases
+  the stopped run, whose completion handler logs `- jobFinished` (jobFinished 1; JobScheduler drops that call as
+  stale).  No finish runs, so that line is the release's (MEASURED on all four, sweep 20261215-115855).  The step pins
+  the fix's values: FIX reads red on fetchTimeouts (2) and jobFinished (0) until FIX's native carries WO-016.  The
+  retry's and late's own timers fall 60 s after the lift, past the window.  The step needs early delivered before the
+  uid idles: in 20261215-115855 JobScheduler started it on Capacitor and Cordova 54.8-54.9 s after the `background`
+  mark, not 31.4-32.4 s, 5 s before the stop (why is NOT CHECKED; WO-016's Log).  WO-017's D2 (a) has the SDK finish a
+  run nobody finished 5 s after its timeout: on a native label that carries it, this step's finish rows change.
+
   Outside restricted-android: that scenario asserts status() 1 in every restricted step, so it reads red until
   tsbackgroundfetch 4.1.2 (WO-015).  This one asserts no status and reads the same on either; configureOutcome and
-  configureStatus are recorded (Cordova's configure() rejects for a restricted app from WO-015's fix on).  Its step is
-  three times as long as theirs, about 160 s.  Not in the SUITE.
+  configureStatus are recorded (Cordova's configure() rejects for a restricted app from WO-015's fix on).  Each of its
+  two steps is three times as long as theirs, about 160 s.  Not in the SUITE.
 platforms: [react-native, capacitor, flutter, cordova]
 not_applicable:
   ios: "2026-12-15 — the background restriction is Android's: the app-op RUN_ANY_IN_BACKGROUND, and the idling of
@@ -121,10 +137,58 @@ steps:
         fetchTally: "com.transistorsoft.fetchlab.early=2,com.transistorsoft.fetchlab.late=1"
         fetchFinished: any
         jobFinished: any
-        fetchTimeouts: 2
+        # (WO-016) The fix's: the stop's timeout alone.  FIX (399765c) reads 2: the run's own timer times it out again.
+        fetchTimeouts: 1
         jobStopped: 1
       # Late comes after the freeze and reaches the SDK and the plugin, not the driver's JS, so only early finishes.
       capacitor: {fetchFinished: 1, jobFinished: 1}
       # Late reaches the driver's JS, but the WebView's timers have stopped, so its finish does not run (the
       # description): only early finishes.
       cordova: {fetchFinished: 1, jobFinished: 1}
+  - name: restricted-settle-withheld
+    # (WO-016) The first step's chain, with every finish withheld: early is still running on every bridge when the uid
+    # idles, so JobScheduler stops it (the description).  The same window as the first step's, to the second.
+    backgroundRestricted: true
+    settle: 10
+    after: 150
+    extras: {withholdFinish: true, finishOnTimeout: false}
+    hooks:
+      - api: scheduleTask
+        args: {taskId: com.transistorsoft.fetchlab.early, delay: 20000, periodic: false}
+        outcome: resolved
+      - api: scheduleTask
+        args: {taskId: com.transistorsoft.fetchlab.late, delay: 75000, periodic: false}
+        outcome: resolved
+    events:
+      - subscribe: configure
+        args: {minimumFetchInterval: 15, stopOnTerminate: true, enableHeadless: false, startOnBoot: false}
+        min: 1
+        returns: {$: {type: string, equals: com.transistorsoft.fetchlab.early}}
+    actions:
+      - {after: {api: "scheduleTask#1"}, delay_s: 2, background: true, forceIdle: false}
+      - {after: {point: host}, delay_s: 133, backgroundRestricted: false}
+    expect:
+      crashes: 0
+      configureOutcome: any
+      configureStatus: any
+      appOpAtLaunch: ignore
+      restrictionGate: any
+      jobsRegistered: "-1681913681,-606182790,999"
+      historyBetweenMarks: "-606182790:START=1,-606182790:STOP=1"
+      jobsAtLift: "-1681913681,-606182790"
+      alarmsAtLift: 0
+      fetchTallyBeforeLift: "com.transistorsoft.fetchlab.early=1"
+      fetchTallyAfterLift: "com.transistorsoft.fetchlab.early=1,com.transistorsoft.fetchlab.late=1"
+      deliveredAfterLiftMs: "<2000"
+      fetchReceived: 3
+      fetchTally: "com.transistorsoft.fetchlab.early=2,com.transistorsoft.fetchlab.late=1"
+      fetchFinished: 0
+      # (WO-016) The release of early's stopped run when its retry arrives: no finish runs.  FIX (399765c): 0.
+      jobFinished: 1
+      # (WO-016) The stop's timeout alone.  FIX (399765c): 2, early's own timer about 32 s after the stop.
+      fetchTimeouts: 1
+      jobStopped: 1
+      jobStops: any
+      jobIds: any
+      duplicateJobs: 0
+      headlessEvents.fetch: 0

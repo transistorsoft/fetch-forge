@@ -9,7 +9,7 @@
    alarmsAtLift                     0                      expected 0            ok
    fetchTallyBeforeLift             com.transistorsoft.fetchlab.early=1 expected com.transistorsoft.fetchlab.early=1 ok
    fetchTallyAfterLift              com.transistorsoft.fetchlab.late=1 expected com.transistorsoft.fetchlab.late=1 ok
-   deliveredAfterLiftMs             22                     expected <2000        ok
+   deliveredAfterLiftMs             44                     expected <2000        ok
    fetchReceived                    2                      expected 2            ok
    fetchTally                       com.transistorsoft.fetchlab.early=1,com.transistorsoft.fetchlab.late=1 expected com.transistorsoft.fetchlab.early=1,com.transistorsoft.fetchlab.late=1 ok
    fetchFinished                    1                      expected 1            ok

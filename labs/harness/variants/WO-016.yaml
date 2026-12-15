@@ -1,0 +1,17 @@
+name: WO-016
+description: FIX with native at WO-016's fix — tsbackgroundfetch from fix/WO-016-android-stop-leaves-bgtask-live (Android only)
+# (WO-016) The variant the fix is proved on: native/background-fetch at the fix commit 511dbb1 instead of 399765c, and
+# each bridge's own checkout, as FIX.  Android only: the fix touches BGTask.java, FetchJobService.java and
+# BackgroundFetch.java, and a sweep runs it with --os android.
+# native: 4.1.1-WO-016-511dbb1, published by labs/harness/publish_native_fetch.sh from a detached worktree of
+#   native/background-fetch at 511dbb1 (labs/m2/.provenance: dirty no), as WO-015's was.  511dbb1 sits on native master
+#   8ed5369, which merges WO-015's fix (3638115): so beside WO-016 this label answers status() DENIED for a restricted
+#   app, where FIX's answers AVAILABLE.  configureStatus reads 1 here and Cordova's configure() rejects
+#   (configureOutcome); restricted-settle-android asserts neither, and WO-015 changes no delivery.
+#   fetch_pack._native_android rebuilds the label from native_source.android when labs/m2 lacks it and the commit is
+#   reachable: 511dbb1 is on origin, merged into native master by ab954a5, whose tree is 511dbb1's.
+# plugin: `worktree`, as FIX: each bridge's own checkout, its commit and dirty flag in run.json's plugin_source.
+native: 4.1.1-WO-016-511dbb1
+native_source:
+  android: 511dbb168e0f3d8d89087d68a37b2b388144044c
+plugin: worktree
