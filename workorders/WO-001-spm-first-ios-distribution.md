@@ -185,10 +185,12 @@ This is the transition hazard. Picture an app that combines a fetch plugin on Sw
 ### Phase 3: publish tooling (after Phase 1 completes)
 
 **`native/background-fetch/scripts/publish-ios.sh`:**
-- **Turn off CocoaPods by default:** after 2026-12-02, make `PUSH_COCOAPODS=0` the default (`:113`).
+- ~~**Turn off CocoaPods by default:** after 2026-12-02, make `PUSH_COCOAPODS=0` the default (`:113`).~~
+  **REPLACED 2026-12-15:** the push stays on and goes to `transistorsoft/Specs` (see Log).
 - **Fix the startup check:** stop `require_cocoapods_trunk` (`:179`) from running unconditionally, or it will fail fast for no reason.
 - **Fix the stale comment** "iOS 13 required by the Swift overlay" in the `Package.swift` template (`:736`).
 - **DECISION D5:** keep rewriting `TSBackgroundFetch.podspec` in git after the freeze, which costs nothing and serves `:git` / `:podspec =>` users, or retire it.
+  **Settled 2026-12-15 by the specs repo:** keep it; `pod repo push` publishes that file.
 
 **`forge`:**
 - Update the "Publish XCFramework to CocoaPods + SPM" text (`:155`, `:166`).
@@ -319,6 +321,8 @@ This is the transition hazard. Picture an app that combines a fetch plugin on Sw
 - **Counting on cordova-ios 7 as a supported path.** It can't produce a working app on Xcode 27 (UIScene crash), whatever the plugin does.
 - **Trusting the dry-run framework version.** `--dry-run` builds with the old properties version (4.1.1) because it skips the version-file update. That isn't a bug; the real run bumps first.
 - **A self-hosted spec repo or `pod … :podspec =>` as the strategy.** Both are PROVEN to work, but they need an edit in every app's Podfile (except Cordova, which can inject sources). Chris chose SwiftPM-first. Revisit only if a post-freeze fix must reach CocoaPods users.
+  **REVERSED 2026-12-15** for the spec repo (see Log): bg-forge WO-217 put one up for TSLocationManager, so
+  CocoaPods apps on 4.10 already carry its source line. SwiftPM-first stands; `:podspec =>` stays out.
 - **Cutting CocoaPods off immediately.** Chris rejected this on 2026-11-05. CocoaPods gets a last consistent set and then freezes.
 
 ## Verification
@@ -443,6 +447,37 @@ This is the transition hazard. Picture an app that combines a fetch plugin on Sw
     - Cordova: SwiftPM support in `cordova-background-geolocation-lt`.
     - The other unticked boxes: TSLocationManager, D4 and D5, test-plan items 1–9, the device runs, Phase 3 and the docs.
     - Phase 0's box looks met already: GitHub's `master` is `916231c`, which contains `5de5242` (`git ls-remote`, today). No release today did that, so the box is left for Chris to tick.
+
+- 2026-12-15 — **Phase 3, reversed in part: `publish-ios.sh` pushes to Transistor Software's specs repo.**
+  - **Decision (Chris).** bg-forge WO-217 chose route A for TSLocationManager on 2026-12-15 ("Specs repo"):
+    `https://github.com/transistorsoft/Specs.git`, live with TSLocationManager 4.9.2–4.10.0, and the setup docs at
+    docs.transistorsoft.com now give every CocoaPods app its two `source` lines. Asked whether to port bg-forge's
+    `publish-ios.sh` change here, Chris answered "Yes, port it". That reverses this WO's "self-hosted spec repo"
+    shortcut for TSBackgroundFetch and replaces Phase 3's "turn off CocoaPods by default". D5 follows: keep the
+    podspec.
+  - **Change**, `native/background-fetch` branch `chore/WO-001-specs-repo-publish` from `916231c`, mirroring bg-forge
+    native/ios `be179fd`: `require_cocoapods_trunk` → `require_specs_repo` (the repo is added under
+    `SPECS_REPO_URL`, `pod repo update`, `git push --dry-run` to prove the HTTPS credentials); the trunk lint + push →
+    `pod repo push transistorsoft … --no-overwrite`; header, usage, dry-run text, confirmation line, the
+    `--no-cocoapods` reminder and the closing install hint (now with both `source` lines) follow. fetch-forge
+    `CLAUDE.md` and `forge publish --help` describe the new push. Committed: native `cc87bb7`, unmerged, unpushed.
+  - **Tests** (bash 3.2, scratch `CP_HOME_DIR`s, GitHub `Specs` untouched at `b000cc9`):
+    - The guard, run per case: `--no-cocoapods` exit 0; not added, exit 1 with the `pod repo add` line; another URL,
+      exit 1; a local copy, OK; the real repo over HTTPS, OK; credential helpers off, exit 1 ("could not read
+      Username").
+    - `pod repo push` of the 4.2.1 podspec to a local copy of `Specs`: exit 0, "[Add] TSBackgroundFetch (4.2.1)"
+      beside the TSLocationManager versions; pushed again, exit 1, "already exists and overwriting has been disabled".
+    - An app with both sources then takes TSBackgroundFetch 4.2.1 from the specs repo, not trunk: for one version in
+      two sources, the first source listed wins.
+    - With a stand-in 4.2.2 only in a copy of the repo (trunk has 4.2.1): an Expo-style Podfile (`:source` on
+      TSLocationManager only) and a two-source Podfile both resolve TSBackgroundFetch 4.2.2 from it. So geolocation
+      apps on the new setup get later TSBackgroundFetch releases with nothing more. PROVEN, `pod install` 1.16.2.
+    - The whole script: `--version 4.2.2 --dry-run --yes --no-build --xcframework-dir <4.2.1 release framework>`,
+      exit 0, guard OK, prints the `pod repo push` line, no commit.
+  - **Still to do:** the next TSBackgroundFetch release is the first push (an `[Add]`). Apps that use only a fetch
+    plugin through CocoaPods stay on trunk's 4.2.1 until they add the source lines, so that release's CHANGELOG and
+    fetch.transistorsoft.com's setup pages need them. The rest of Phase 3 (`Package.swift` template comment, `forge`
+    `link-ios`) is untouched.
 
 ## Appendix A: React Native `ios/Package.swift` (PROVEN in experiment A on RN 0.88.1)
 

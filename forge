@@ -793,10 +793,10 @@ Targets:
     --version X.Y.Z          Explicit version (this or --bump is required)
     --bump patch|minor|major  Bump from latest remote tag (stops if the tag
                               lookup fails)
-    --no-cocoapods            Skip the CocoaPods Trunk push, which runs by
-                              default (--push-cocoapods changes nothing).
-                              Then push the podspec by hand, following
-                              WO-001's Trunk retry rules
+    --no-cocoapods            Skip the CocoaPods specs repo push
+                              (transistorsoft/Specs), which runs by default
+                              (--push-cocoapods changes nothing). Then push
+                              the podspec by hand with the command it prints
     --dry-run                 Preview without publishing
     --create-branch --create-pr  Not for releases: the version bump stays on
                               the current branch, so the framework reports
