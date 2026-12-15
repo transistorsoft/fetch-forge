@@ -1,7 +1,7 @@
 ---
 id: WO-017
 title: On Android, a WebView page frozen 60 s after HOME (Chromium 143 and later) holds a Capacitor app's fetch and timeout until the app comes back, and the SDK never ends the run itself, so the job keeps a wake lock and, once past 10 minutes, counts against the app's JobScheduler timeout quota
-status: draft
+status: approved
 created: 2026-12-15
 platforms: [android]
 submodules: [native/background-fetch, capacitor/background-fetch, cordova/background-fetch, docforge]
@@ -106,6 +106,11 @@ supersedes: []
   - onTimeout should call `finish(taskId)` synchronously;
   - Capacitor needs `useLegacyBridge` until D1 (a) ships.
 
+**Decided** by Chris, 2026-12-15 ("Approve as recommended"):
+- D1 (c): (b) now, for the released versions; (a) in the next plugin release, held until its two preconditions are MEASURED.
+- D2 (a): 5 s after `BGTask.onTimeout` hands a timeout to the bridge, the SDK ends a run that nobody has finished, and logs a warning. It lands on WO-016's change, or after it.
+- Change 3: as written.
+
 ## Scope check
 
 - **D1 (a):**
@@ -167,6 +172,7 @@ supersedes: []
 
 ## Verification
 
+- [x] D1 and D2 decided: as recommended (Chris, 2026-12-15)
 - [ ] D1 (a)'s two preconditions MEASURED on a frozen Capacitor page
 - [ ] The D2 unit test passes
 - [ ] `webview-freeze-android` PASS on all four bridges, on Lab1 and Lab2
@@ -178,3 +184,9 @@ supersedes: []
 
 - 2026-12-15 — created as a draft from the WebView-freeze investigation (WO-002 Log, 2026-12-15). Nothing implemented.
   - Run 6 left Lab1's Capacitor lab app with one JobScheduler timeout counted (`timeout-reg` 1 of 3, `timeout-total` 1 of 10). It falls out of the 24 h window at about 11:17 on 2026-12-16.
+- 2026-12-15 — **Approved by Chris** ("Approve as recommended"), with the recommended decisions:
+  - D1 (c): document `useLegacyBridge` now; deliver through `evaluateJavascript` (D1 a) once its two preconditions are MEASURED;
+  - D2 (a): the SDK ends an unfinished run 5 s after its timeout, on WO-016's change or after it;
+  - Change 3: the docs.
+
+  Status `approved`. No branch yet.
