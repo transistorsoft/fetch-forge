@@ -1,0 +1,23 @@
+   crashes                          0                      expected 0            ok
+   configureStatus                  2                      expected -            MISMATCH
+   appOpAtLaunch                    ignore                 expected ignore       ok
+   restrictionGate                  bg_auto_restricted_bucket_on_bg_restricted=null,kill_bg_restricted_cached_idle=null,allowlisted=no expected any          ok
+   jobsRegistered                   999                    expected 999          ok
+   jobsAtLift                       999                    expected 999          ok
+   alarmsAtLift                     0                      expected 0            ok
+   historyBetweenMarks              -                      expected -            ok
+   deliveredBeforeLift              0                      expected 0            ok
+   deliveredAfterLiftMs             25                     expected any          ok
+   fetchReceived                    1                      expected any          ok
+   fetchTally                       cordova-background-fetch=1 expected any          ok
+   driverEvents                     fetch=1                expected any          ok
+   duplicateJobs                    0                      expected 0            ok
+   jobIds                           999                    expected 999          ok
+   headlessEvents.fetch             0                      expected 0            ok
+   bootBroadcasts                   BOOT_COMPLETED=1       expected any          ok
+   configureOutcome                 ok                     expected boot=rejected MISMATCH
+   configDropped                    -                      expected -            ok
+   foreignLines                     0                      expected 0            ok
+   apiAssertions                    status#0.$=want-1-got-2 expected ok           MISMATCH
+   actionsDone                      ok                     expected ok           ok
+   => FAIL

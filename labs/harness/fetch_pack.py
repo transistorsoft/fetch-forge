@@ -79,6 +79,20 @@ FETCH_ACTIONS = ("job", "force_stop")
 # HeadlessEvent whose `timeout` is false and `event=timeout` for one whose `timeout` is true (fetch's HeadlessEvent is
 # {taskId, timeout}, with no name).  labkit.HEADLESS_NAMES (WO-191) generates a headlessEvents.<name> metric per name.
 HEADLESS_NAMES = ("fetch", "timeout")
+# (WO-015) The background restriction a user sets ("Restricted" battery use in Settings), which
+# ActivityManager.isBackgroundRestricted() reads: the app-op RUN_ANY_IN_BACKGROUND, `ignore` while restricted.  Read on
+# the lab image (Android 16, 2026-12-14): `No operations.` / `Default mode: allow` on a fresh install, then
+# `RUN_ANY_IN_BACKGROUND: ignore` and `RUN_ANY_IN_BACKGROUND: allow` after each `cmd appops set`.
+APP_OP = "RUN_ANY_IN_BACKGROUND"
+# (WO-015) Without these the restriction holds nothing, or a restricted app is killed once idle (WO-015, "What else
+# must hold"): two activity_manager flags, each `false` or `null` (unset: off; both `null` on the lab image, MEASURED
+# 2026-12-14), and the app off `dumpsys deviceidle whitelist`.
+RESTRICTION_FLAGS = ("bg_auto_restricted_bucket_on_bg_restricted", "kill_bg_restricted_cached_idle")
+READBACK_S = 2.0              # (WO-015) how long a read-back polls: run.set_accuracy's and backends._switch's 2 s
+BACKGROUND_S = 5.0            # (WO-015) HOME to a background uid: about 1 s on the lab image (MEASURED 2026-12-14)
+RESTRICTION = "restriction.txt"        # (WO-015) the step's app-op and preconditions, as set before its launch
+LIFT_JOBS = "lift-jobscheduler.txt"    # (WO-015) the lift's `dumpsys jobscheduler <pkg>`, read just before it lifts
+LIFT_ALARMS = "lift-alarm.txt"         # (WO-015) and its `dumpsys alarm`
 # The first slice's suite (WO-002 Log, 2026-11-05), then Tier 1 on react-native Android (2026-11-09).  A name with no
 # scenario file yet is refused by sweep as usual.
 SUITE = ["termination-calibration", "api-smoke", "events-fetch-android",
@@ -357,6 +371,195 @@ def _backends(m):
         return "force_stop pid=%s held=%s" % (pid or "none", held)
     _extend(m.Adb, "force_stop", force_stop)
 
+    # (WO-015) The background restriction's device primitives: the app-op set and read back before each launch
+    # (restrict, under run.set_accuracy), the Android `background` action, the kill's uid read-back, and the lift.
+    def shell(self, *argv, timeout=30):
+        return labkit.device_call(["adb", "-s", self.serial, "shell"] + list(argv), timeout=timeout)
+
+    def app_op(self, package, timeout=30):
+        """(WO-015) The app's RUN_ANY_IN_BACKGROUND as `cmd appops get` prints it, read (app_op_mode): `ignore`,
+        `allow`, or None for a failed or unreadable read."""
+        r = shell(self, "cmd", "appops", "get", package, APP_OP, timeout=timeout)
+        return app_op_mode(r.stdout) if r.returncode == 0 else None
+    _extend(m.Adb, "app_op", app_op)
+
+    def set_app_op(self, package, mode, timeout=30):
+        """(WO-015) RUN_ANY_IN_BACKGROUND set to `mode` (`ignore` restricts the app, `allow` lifts it) with `cmd appops
+        set`, then read back until it shows `mode`, READBACK_S at most, as run.set_accuracy reads Location Accuracy
+        back.  None once it does; else why not, for the caller to refuse the step or, restoring, to say so."""
+        r = shell(self, "cmd", "appops", "set", package, APP_OP, mode, timeout=timeout)
+        if r.returncode != 0:
+            return "`cmd appops set %s %s %s` exited %d: %s" % (package, APP_OP, mode, r.returncode, (
+                (r.stdout or "") + (r.stderr or "")).strip()[-200:] or "no output")
+        deadline = time.time() + READBACK_S
+        now = self.app_op(package, timeout)
+        while now != mode and time.time() < deadline:
+            time.sleep(0.2)
+            now = self.app_op(package, timeout)
+        return None if now == mode else "`cmd appops get` reads %s %g s after the set" % (now or "neither ignore nor "
+                                                                                           "allow", READBACK_S)
+    _extend(m.Adb, "set_app_op", set_app_op)
+
+    def restriction_gate(self, package):
+        """(WO-015) What decides whether a restriction holds anything (gate_refusal), read: each RESTRICTION_FLAGS
+        value (`device_config get activity_manager <flag>`, `null` when unset) and whether `dumpsys deviceidle
+        whitelist` lists the app (its `<kind>,<package>,<uid>` lines): `yes`, `no`, or `unread`."""
+        gate = {}
+        for flag in RESTRICTION_FLAGS:
+            r = shell(self, "device_config", "get", "activity_manager", flag)
+            value = (r.stdout or "").strip()
+            gate[flag] = value if r.returncode == 0 and re.fullmatch(r"[\w.-]+", value) else "unread"
+        r = shell(self, "dumpsys", "deviceidle", "whitelist")
+        rows = [l.strip().split(",") for l in (r.stdout or "").splitlines() if l.count(",") >= 2]
+        gate["allowlisted"] = ("unread" if r.returncode != 0 or not rows
+                               else "yes" if any(row[1] == package for row in rows) else "no")
+        return gate
+    _extend(m.Adb, "restriction_gate", restriction_gate)
+
+    def app_uid(self, package):
+        """(WO-015) The app's uid as `dumpsys activity` names it (`u0a297`), from `cmd package list packages -U <pkg>`
+        (`package:<pkg> uid:10297`; the filter is a substring, so the whole line is matched); None when not installed."""
+        r = shell(self, "cmd", "package", "list", "packages", "-U", package)
+        hit = re.search(r"^package:%s uid:(\d+)\s*$" % re.escape(package), r.stdout or "", re.M)
+        return uid_name(hit.group(1)) if hit else None
+    _extend(m.Adb, "app_uid", app_uid)
+
+    def uid_state(self, name):
+        """(WO-015) The uid's line under `dumpsys activity processes`' `UID states:` (uid_records), or None when the
+        section does not list it: a uid with no process, a killed app's.  Refused (SystemExit) when the dump has no
+        such section.  Unfiltered: `dumpsys activity processes <pkg>` prints no `UID states:` (MEASURED 2026-12-14),
+        and the whole dump takes 0.07 s there."""
+        r = shell(self, "dumpsys", "activity", "processes")
+        records = uid_records(r.stdout) if r.returncode == 0 else None
+        if records is None:
+            raise SystemExit("`dumpsys activity processes` on %s shows no `UID states:` (exit %d)"
+                             % (self.serial, r.returncode))
+        return records.get(name)
+    _extend(m.Adb, "uid_state", uid_state)
+
+    def to_background(self, plat):
+        """(WO-015) `background: true` on Android: the app to the background as a user leaving it does, and its uid
+        idle, read back.  HOME; the uid's record background (` bg:`) within BACKGROUND_S; `am make-uid-idle <pkg>`,
+        which idles a uid only once its process state is background and tells the shell nothing either way
+        (ActivityManagerService.java:15584-15605); then the record's bare ` idle`, READBACK_S.  The restriction holds
+        only a uid that is not active (AppStateTrackerImpl.java:1169-1173), and a uid left alone idles about 60 s
+        after it went background.  Refused (the step unscored) when the uid has no record or does not read
+        background, then idle.  MEASURED 2026-12-14 (React Native, Lab1): `TOP` until about 1 s after HOME, then
+        `LAST bg:+203ms`; `idle` at the first read after make-uid-idle.  The mark carries the read-back."""
+        package = plat["package"]
+        uid = self.app_uid(package)
+        if uid is None:
+            raise SystemExit("background: %s is not installed on %s" % (package, self.serial))
+        r = shell(self, "input", "keyevent", "KEYCODE_HOME")
+        if r.returncode != 0:
+            raise SystemExit("background: `input keyevent KEYCODE_HOME` exited %d" % r.returncode)
+        sent, deadline = time.time(), time.time() + BACKGROUND_S
+        record = self.uid_state(uid)
+        while record is not None and not uid_flags(record)["background"] and time.time() < deadline:
+            time.sleep(0.2)
+            record = self.uid_state(uid)
+        if record is None:
+            raise SystemExit("background: uid %s of %s left UID states after HOME (no process left to idle)"
+                             % (uid, package))
+        if not uid_flags(record)["background"]:
+            raise SystemExit("background: uid %s of %s is not background %g s after HOME: %s"
+                             % (uid, package, BACKGROUND_S, record[:160]))
+        took = time.time() - sent
+        r = shell(self, "am", "make-uid-idle", package)
+        if r.returncode != 0:
+            raise SystemExit("background: `am make-uid-idle %s` exited %d" % (package, r.returncode))
+        deadline = time.time() + READBACK_S
+        while record is not None and not uid_flags(record)["idle"] and time.time() < deadline:
+            time.sleep(0.2)
+            record = self.uid_state(uid)
+        if record is None or not uid_flags(record)["idle"]:
+            raise SystemExit("background: uid %s of %s is not idle %g s after `am make-uid-idle`: %s"
+                             % (uid, package, READBACK_S, (record or "no record")[:160]))
+        return "background via=home uid=%s procstate=%s bg_ms=%d idle=yes" % (uid, uid_flags(record)["procstate"],
+                                                                             took * 1000)
+    _extend(m.Adb, "to_background", to_background)
+
+    original_kill = m.Adb.kill
+
+    def kill(self, plat):
+        """(WO-015) The vendored kill, then the app's uid read back gone from UID states within READBACK_S: a killed
+        app's uid is gone, not idle (ProcessList.java:3487-3495), so nothing of it is active for the restriction to
+        spare, and `am make-uid-idle` is never sent after it.  A uid still listed (another process of the app)
+        refuses the step.  MEASURED 2026-12-14: gone by the first read, 0.35 s after `kill -9`.  The mark gains
+        `uid=gone`."""
+        said = original_kill(self, plat)
+        uid = self.app_uid(plat["package"])
+        if uid is None:
+            raise SystemExit("kill: %s has no uid on %s" % (plat["package"], self.serial))
+        deadline = time.time() + READBACK_S
+        while self.uid_state(uid) is not None:
+            if time.time() >= deadline:
+                raise SystemExit("kill: uid %s of %s is still in UID states %g s after the kill"
+                                 % (uid, plat["package"], READBACK_S))
+            time.sleep(0.1)
+        return "%s uid=gone" % said
+    _rebind(m.Adb, "kill", kill)
+
+    def lift_restriction(self, plat):
+        """(WO-015, piece 3) The `backgroundRestricted: false` action, mid-step.  First `dumpsys jobscheduler <pkg>` and
+        `dumpsys alarm`, kept for the capture (lift-jobscheduler.txt, lift-alarm.txt: historyBetweenMarks) and read into
+        the mark, as force_stop's `held=`:
+          * `held=` the app's jobs held for the restriction while due (held_jobs; due includes a job this step's own
+            `job:` forced, from its mark), '-' for none, `unread` when the read failed;
+          * `alarms=` how many of its alarms are `Pending user blocked background alarms:` (blocked_alarms), or `unread`.
+        Then the device mark `point=lift-begin`, which deliveries are split at, then RUN_ANY_IN_BACKGROUND `allow`, read
+        back (a lift that does not take refuses the step).  The reads come before the set: the set re-evaluates the
+        app's jobs at once (AppStateTrackerImpl.java:272-278), so a released job's run would beat any later read."""
+        package = plat["package"]
+        began = int(time.time() * 1000)
+        jobs = shell(self, "dumpsys", "jobscheduler", package)
+        jobs_ms = int(time.time() * 1000)
+        alarms = shell(self, "dumpsys", "alarm")
+        alarms_ms = int(time.time() * 1000)
+        forced = {int(h.group(1)) for h in (re.search(r" point=host i=\d+ action=job (-?\d+) .*\bsaid=Running_job", l)
+                                            for l in self.peek()) if h}
+        ok = jobs.returncode == 0 and re.search(r"^\s*Registered \d+ jobs?:", jobs.stdout or "", re.M)
+        held = held_jobs(jobs.stdout, package, forced) if ok else None
+        blocked = blocked_alarms(alarms.stdout, package) if alarms.returncode == 0 else None
+        head = "# adb -s %s shell dumpsys %s  (exit %d, read %s, start_ms=%d, host_ms=%d)\n"
+        self.__dict__["_fetch_lift"] = {
+            LIFT_JOBS: head % (self.serial, "jobscheduler " + package, jobs.returncode, time.strftime("%Y-%m-%d %H:%M:%S"),
+                               began, jobs_ms) + (jobs.stdout or "") + (jobs.stderr or ""),
+            LIFT_ALARMS: head % (self.serial, "alarm", alarms.returncode, time.strftime("%Y-%m-%d %H:%M:%S"), jobs_ms,
+                                 alarms_ms) + (alarms.stdout or "") + (alarms.stderr or "")}
+        self.mark("lift-begin")
+        why = self.set_app_op(package, "allow")
+        if why:
+            raise SystemExit("backgroundRestricted: the lift did not take for %s: %s" % (package, why))
+        self.__dict__.setdefault("_fetch_restricted", set()).discard(package)
+        return "backgroundRestricted held=%s alarms=%s" % ("unread" if held is None else ",".join(map(str, held)) or "-",
+                                                          "unread" if blocked is None else len(blocked))
+    _extend(m.Adb, "lift_restriction", lift_restriction)
+
+    original_close = m.Adb.close
+
+    def close(self):
+        """(WO-015) Before the vendored close, which run.py's run-level finally calls (run.py:1464-1473; terminate is
+        called mid-step too, by evict and force_stop, so it is not the hook): RUN_ANY_IN_BACKGROUND `allow` again for
+        every app this run left restricted.  Best effort and quick (sweep SIGKILLs a run 10 s after its SIGTERM): a
+        failure is a LAB DEFECT line, never raised, so the close and devices.release after it still run.  A run
+        SIGKILLed first is repaired by the next step's own set (restrict)."""
+        try:
+            for package in sorted(self.__dict__.get("_fetch_restricted") or ()):
+                try:
+                    why = self.set_app_op(package, "allow", timeout=3)
+                except BaseException as e:            # a device call past its timeout, a second ^C: still close
+                    why = "%s: %s" % (type(e).__name__, e)
+                if why is None:
+                    self._fetch_restricted.discard(package)
+                print("[restriction] %s" % ("%s allowed in the background again at the run's end" % package
+                                            if why is None else "LAB DEFECT: %s still restricted at the run's end: %s"
+                                            % (package, why)))
+        except BaseException:
+            pass
+        original_close(self)
+    _rebind(m.Adb, "close", close)
+
     # (WO-002 phase 2a, D3) The iOS host actions' device primitives, run by labkit.ACTION_HANDLERS' `fire`,
     # `background` and `terminate` (register()).
     def push_fetch(self, plat):
@@ -401,7 +604,7 @@ def _backends(m):
         return "background via=com.apple.Preferences"
     _extend(m.Simctl, "to_background", to_background)
 
-    for name in ("job", "force_stop"):
+    for name in ("job", "force_stop", "lift_restriction"):
         def refuse(self, *a, name=name):
             raise SystemExit("the Simulator has no `%s` — labkit refuses `actions:` on a scenario that does not "
                              "excuse ios" % name)
@@ -409,7 +612,9 @@ def _backends(m):
     return ["SDK_TAG", "SDK_SUBSYSTEM", "to_logcat", "Adb.sdk_db", "Simctl.sdk_db", "PERMISSIONS",
             "FLAG_PERMISSIONS", "PRIVACY", "SDK_ALERT_TITLES", "Simctl.permissions", "Simctl.native_resolved",
             "Adb.job", "Adb.force_stop", "Simctl.job", "Simctl.force_stop", "Simctl.push_fetch", "Simctl.fire_task",
-            "Simctl.to_background"]
+            "Simctl.to_background", "Adb.app_op", "Adb.set_app_op", "Adb.restriction_gate", "Adb.app_uid",
+            "Adb.uid_state", "Adb.to_background", "Adb.kill", "Adb.lift_restriction", "Simctl.lift_restriction",
+            "Adb.close"]
 
 
 seam("backends.SDK_TAG", "data", "backends.py:40", "fetch's logcat tag, TSBackgroundFetch")
@@ -428,6 +633,17 @@ seam("backends.Simctl.native_resolved", "replace", "backends.py:1483-1515 (:1510
      "reads PROJECT:TSBackgroundFetch-<build> — seam: a NATIVE_PROJECT constant")
 seam("backends.Adb.job / Adb.force_stop / Simctl.job / Simctl.force_stop", "extend", "backends.py:248 (beside Adb.kill)",
      "the fetch host actions' device primitives; the Simulator's two refuse (actions are Android's)")
+seam("backends.Adb.app_op / set_app_op / restriction_gate / app_uid / uid_state / to_background / lift_restriction, "
+     "Simctl.lift_restriction", "extend", "backends.py:248 (beside Adb.kill)",
+     "(WO-015) the background restriction's primitives: RUN_ANY_IN_BACKGROUND set and read back, its preconditions, the "
+     "app's uid record, Android's `background` (HOME, make-uid-idle, idle read back) and the lift (held read, "
+     "`lift-begin`, allow read back); the Simulator's lift refuses")
+seam("backends.Adb.kill", "wrap", "backends.py:248-267",
+     "(WO-015) then the app's uid read back gone from UID states (2 s), else the step is refused; the mark gains "
+     "`uid=gone` — seam: a kill read-back hook")
+seam("backends.Adb.close", "wrap", "backends.py:738-739; run.py:1464-1473 (the run-level finally)",
+     "(WO-015) RUN_ANY_IN_BACKGROUND allow again for every app the run left restricted, best effort, before the "
+     "vendored close — seam: a run-end restore hook")
 
 # ---------------------------------------------------------------------------------------------------- labkit
 
@@ -478,10 +694,30 @@ def _register(m):
     # early metrics: a step that may end on its evidence still does.  Added in place (WO-191: register's hook).
     _extend(m.IMPLICIT, "configureOutcome", "ok")
     _extend(m.IMPLICIT, "foreignLines", 0)
-    for name in ("configureOutcome", "foreignLines"):
+    # (WO-015) configureStatus reads the same lines (the status= of each configure() that resolved), so it is early too.
+    for name in ("configureOutcome", "foreignLines", "configureStatus"):
         if name in m.EARLY_METRICS:
             raise PackError("vendored labkit.EARLY_METRICS already has `%s` — reconcile fetch_pack.py with it" % name)
         m.EARLY_METRICS.add(name)
+
+    # (WO-015) `backgroundRestricted: true`, a step key as `locationAccuracy` is (labkit.py:65-76): the app restricted
+    # in the background (RUN_ANY_IN_BACKGROUND ignore) from before its launch, set by restrict() under run.set_accuracy.
+    # Checked per step in _validate_hooks below.  A scenario's top-level value reaches its steps only for the keys
+    # scenario() copies by name (labkit.py:2846-2901), so one there would be silently inert: refused (scenario below).
+    if "backgroundRestricted" in m.STEP_KEYS:
+        raise PackError("vendored labkit.STEP_KEYS already has `backgroundRestricted` — reconcile fetch_pack.py with it")
+    m.STEP_KEYS.add("backgroundRestricted")
+    original_scenario = m.scenario
+
+    def scenario(name):
+        """The vendored loader; a top-level `backgroundRestricted:` refused, as `actions:` and `process:` are."""
+        spec = original_scenario(name)
+        if "backgroundRestricted" in spec:
+            raise SystemExit("scenario %s: `backgroundRestricted:` is a step's own key — set it on each restricted "
+                             "step: a top-level default would reach no step (labkit copies only the keys it names)"
+                             % spec.get("name", name))
+        return spec
+    _rebind(m, "scenario", scenario)
 
     # Not complete while a configure() the driver made has not settled, or (a fresh process) before the driver has
     # logged its boot configure decision — so configureOutcome is final when the step ends on its evidence.
@@ -506,7 +742,17 @@ def _register(m):
         are numbers on the default export, and the driver's probe reports one as it is (labapi.js:378-383).  A probe
         of a property whose vocabulary entry carries `wire:` (a constant) may assert `$` by `type` (its wire) and
         `equals` (one of its type's values) — checked here; the vendored check sees `function|object` in its place,
-        and the hook gets its own `$` back."""
+        and the hook gets its own `$` back.  (WO-015) And the step key `backgroundRestricted:` (this runs for every
+        step, with the scenario's dated excuses): `true` only, in a scenario that excuses ios."""
+        if "backgroundRestricted" in step:
+            if step["backgroundRestricted"] is not True:
+                raise SystemExit("%s: `backgroundRestricted:` is true, the app restricted in the background from before "
+                                 "its launch — a step without it runs unrestricted (every Android launch sets "
+                                 "RUN_ANY_IN_BACKGROUND allow), and the lift is an action, `{backgroundRestricted: "
+                                 "false}` — not %r" % (where, step["backgroundRestricted"]))
+            if "ios" not in excused:
+                raise SystemExit("%s: `backgroundRestricted:` is Android's app-op RUN_ANY_IN_BACKGROUND — set it in a "
+                                 "scenario whose not_applicable excuses ios, with its date" % where)
         hooks = step.get("hooks")
         held = {}
         for i, h in enumerate(hooks or []):
@@ -538,6 +784,10 @@ def _register(m):
 
     # After the step's log is on disk: the host's read of the app's jobs, `dumpsys jobscheduler <pkg>`, into the capture
     # as jobscheduler.txt (jobIds, jobsAtForceStop and own_pids read it).  Android's: the Simulator has no JobScheduler.
+    # (WO-015) Then what restrict() set before the launch, as restriction.txt (appOpAtLaunch, restrictionGate); the
+    # lift's two reads, as lift-jobscheduler.txt and lift-alarm.txt (historyBetweenMarks); and, for an app still
+    # restricted, RUN_ANY_IN_BACKGROUND allow again — best effort, after the step's own reads (run.py's step `finally`
+    # opens after the capture, so it is no restore point; the next launch's set and Adb.close are the others).
     def capture_extras(dev, plat, out):
         if dev.os != "android":
             return
@@ -549,6 +799,23 @@ def _register(m):
             f.write("# adb -s %s shell dumpsys jobscheduler %s  (exit %d, read %s, host_ms=%d)\n%s%s"
                     % (dev.serial, plat["package"], r.returncode, time.strftime("%Y-%m-%d %H:%M:%S"), host_ms,
                        r.stdout, r.stderr))
+        state = dev.__dict__
+        if state.get("_fetch_restriction") is not None:
+            with open(os.path.join(out, RESTRICTION), "w") as f:
+                json.dump(state["_fetch_restriction"], f, indent=1, sort_keys=True)
+        for name, text in sorted((state.get("_fetch_lift") or {}).items()):
+            with open(os.path.join(out, name), "w") as f:
+                f.write(text)
+        if plat["package"] in (state.get("_fetch_restricted") or ()):
+            try:
+                why = dev.set_app_op(plat["package"], "allow")
+            except (Exception, SystemExit) as e:      # a device call past its timeout: never the step's verdict
+                why = "%s: %s" % (type(e).__name__, e)
+            if why is None:
+                state["_fetch_restricted"].discard(plat["package"])
+            print("[restriction] %s" % ("%s allowed in the background again after the capture" % plat["package"]
+                                        if why is None else "LAB DEFECT: %s still restricted after the capture: %s"
+                                        % (plat["package"], why)))
     _rebind(m, "CAPTURE_EXTRAS", capture_extras)
 
     # fetch's host actions, as two kinds of labkit's own (ACTION_HANDLERS): validated and run by the vendored
@@ -564,10 +831,16 @@ def _register(m):
     _extend(m.ACTION_HANDLERS, "fire", m.ActionHandler(
         _fire_ok, lambda dev, item, plat, server: dev.push_fetch(plat) if item["fire"] == "fetch"
         else dev.fire_task(plat, item["fire"], item["taskId"]), oses=("ios",), keys=("taskId",)))
+    # (WO-015) `background` on Android too: HOME, then the uid idled and read back (Adb.to_background).  Its validate
+    # still budgets nothing beyond delay_s, as on iOS: the existing iOS windows were sized without it.
     _extend(m.ACTION_HANDLERS, "background", m.ActionHandler(
-        _flag_ok("background"), lambda dev, item, plat, server: dev.to_background(plat), oses=("ios",)))
+        _flag_ok("background"), lambda dev, item, plat, server: dev.to_background(plat), oses=("android", "ios")))
     _extend(m.ACTION_HANDLERS, "terminate", m.ActionHandler(
         _flag_ok("terminate"), lambda dev, item, plat, server: (dev.terminate(plat), "terminate")[1], oses=("ios",)))
+    # (WO-015) The lift, `backgroundRestricted: false`, mid-step in a `backgroundRestricted: true` step (_lift_ok):
+    # what Android held, read just before, then RUN_ANY_IN_BACKGROUND allow (Adb.lift_restriction).  Android's.
+    _extend(m.ACTION_HANDLERS, "backgroundRestricted", m.ActionHandler(
+        _lift_ok, lambda dev, item, plat, server: dev.lift_restriction(plat)))
 
     # The native SDK a label is built from and published as: tsbackgroundfetch in labs/m2 and TSBackgroundFetch's
     # xcframework, both OSes from one checkout (native/background-fetch).  Android's slot is fetch's own, so its publish is
@@ -585,8 +858,9 @@ def _register(m):
             m.NATIVE[os_name][key] = value
 
     _fetch_metrics(m)
-    return ["CALLBACK_ARG", "FGS_PROMOTED", "SDK_LOG", "IMPLICIT", "EARLY_METRICS", "EVIDENCE", "expectations",
-            "_validate_hooks", "HEADLESS_NAMES", "CAPTURE_EXTRAS", "ACTION_HANDLERS(+job, force_stop)", "NATIVE",
+    return ["CALLBACK_ARG", "FGS_PROMOTED", "SDK_LOG", "IMPLICIT", "EARLY_METRICS", "STEP_KEYS(+backgroundRestricted)",
+            "scenario", "EVIDENCE", "expectations", "_validate_hooks", "HEADLESS_NAMES", "CAPTURE_EXTRAS",
+            "ACTION_HANDLERS(+job, force_stop, fire, background, terminate, backgroundRestricted)", "NATIVE",
             "METRICS(+fetch)"]
 
 
@@ -669,6 +943,21 @@ def _force_stop_ok(at, item, step):
     return 0
 
 
+def _lift_ok(at, item, step):
+    """(WO-015) The lift, `backgroundRestricted: false` (ACTION_HANDLERS' validate): false only, in a step that sets
+    `backgroundRestricted: true`, once per step (deliveries are split at its mark).  It can take two reads and a
+    read-back beyond its delay_s: 2 × READBACK_S."""
+    if item["backgroundRestricted"] is not False:
+        raise SystemExit("%s: as an action, `backgroundRestricted:` is false, the lift — the restriction itself is the "
+                         "step's key, set before its launch — not %r" % (at, item["backgroundRestricted"]))
+    if step.get("backgroundRestricted") is not True:
+        raise SystemExit("%s: the lift, `backgroundRestricted: false`, lifts the step's own restriction, and this step "
+                         "sets none (`backgroundRestricted: true`)" % at)
+    if sum(1 for a in step.get("actions") or [] if isinstance(a, dict) and "backgroundRestricted" in a) > 1:
+        raise SystemExit("%s: one lift per step — its deliveries are split at the lift's mark (point=lift-begin)" % at)
+    return 2 * READBACK_S
+
+
 def _native_android(var, done, logs, setup):
     """labkit.NATIVE["android"]["build"], lab_setup.ensure_native's slot (WO-191): nothing for a published label; else
     native/background-fetch at its native_source, built and published by publish_native_fetch.sh."""
@@ -702,7 +991,8 @@ seam("labkit.IOS_GRACE_S", "none", "labkit.py:4645, ios_grace :4676",
 seam("labkit.SDK_LOG", "hook", "labkit.py:3412-3438",
      "reads TSBackgroundFetch lines from the log on both OSes, never transistor_log.db")
 seam("labkit.ACTION_HANDLERS", "hook", "labkit.py:1773",
-     "`job:` (with `expect:` and, Tier 1, a dated `unspaced:`) and `force_stop:`, two action kinds of labkit's own")
+     "`job:` (with `expect:` and, Tier 1, a dated `unspaced:`) and `force_stop:`, two action kinds of labkit's own; "
+     "(WO-015) `backgroundRestricted: false`, the lift")
 seam("labkit._validate_hooks", "wrap", "labkit.py:1270-1282 (a property probe's `$` is function|object)",
      "a probe of a constant (STATUS_*, NETWORK_TYPE_*: numbers) may assert its type and value — seam: "
      "`allowed |= wire_of(member)` for a property whose return has a `wire`")
@@ -711,19 +1001,28 @@ seam("labkit.HEADLESS_NAMES", "hook", "labkit.py:3613-3618",
 seam("labkit.METRICS", "extend", "labkit.py:3445-3451 (the registry: no override)",
      "fetch's metrics: SDK-line counts, fetchTally, jobIds, jobsRegistered, configureOutcome; (Tier 1) jobStops, "
      "jobsCancelled, React Native HeadlessTask counts, driverEvents/driverTally/driverFinishes, appProcesses, timing "
-     "metrics; (phase 2a) the iOS legacy-fetch, custom-task, registration and request metrics; (WO-007) restartOrder")
+     "metrics; (phase 2a) the iOS legacy-fetch, custom-task, registration and request metrics; (WO-007) restartOrder; "
+     "(WO-015) configureStatus, appOpAtLaunch, restrictionGate, jobsAtLift, alarmsAtLift, historyBetweenMarks, "
+     "deliveredBeforeLift, deliveredAfterLiftMs")
 seam("labkit.IMPLICIT / EARLY_METRICS", "hook", "labkit.py:4548, :4571",
      "adds `configureOutcome: ok` and `foreignLines: 0` to every step that expects anything, both early (whole-log) "
      "metrics, in place")
 seam("labkit.EVIDENCE", "hook", "labkit.py:4916",
      "not complete while a configure() the driver made is unsettled")
 seam("labkit.CAPTURE_EXTRAS", "hook", "run.py:610-623 (end_capture_log)",
-     "the host's `dumpsys jobscheduler <pkg>` read as jobscheduler.txt (Android), its header carrying host_ms")
+     "the host's `dumpsys jobscheduler <pkg>` read as jobscheduler.txt (Android), its header carrying host_ms; "
+     "(WO-015) restriction.txt, the lift's reads, and RUN_ANY_IN_BACKGROUND allow again for an app left restricted")
+seam("labkit.ACTION_HANDLERS background", "data", "labkit.py:1773",
+     "(WO-015) `background` on Android too (oses android and ios): HOME, then the uid idled and read back")
 seam("labkit.NATIVE", "hook", "labkit.py:275; lab_setup.py:236-242, :416-431; inventory.py:30",
      "tsbackgroundfetch / TSBackgroundFetch.xcframework; fetch's own slots, publish_native_fetch.sh (Android) and "
      "publish_native_fetch_ios.sh (iOS)")
 seam("labkit.expectations", "wrap", "labkit.py:4968",
      "a `process: live` step expects configureOutcome '-' (the driver configures once per JS context)")
+seam("labkit.STEP_KEYS", "extend", "labkit.py:65-76",
+     "(WO-015) `backgroundRestricted`, checked per step in the _validate_hooks wrap: true only, ios excused")
+seam("labkit.scenario", "wrap", "labkit.py:2795-2830 (top-level keys reach steps by name, :2846-2901)",
+     "(WO-015) a top-level `backgroundRestricted:` refused: it would reach no step")
 
 # ---------------------------------------------------------------------------------------------------- metrics
 
@@ -804,6 +1103,130 @@ def scheduled_jobs(text, package):
             if hit and hit.group(2) == package:
                 ids.append(int(hit.group(1)))
     return ids
+
+
+# ---- (WO-015) the background restriction's reads, each read on the lab image (Android 16, 2026-12-14) --------------
+
+def app_op_mode(text):
+    """(WO-015) `cmd appops get <pkg> RUN_ANY_IN_BACKGROUND`, read: `ignore` or `allow`, else None.  One line,
+    `RUN_ANY_IN_BACKGROUND: <mode>`, which may carry `; time=…` and `; rejectTime=…` (AppOpsService.java:5910-5924);
+    or, for an op at its default (pruned, :2311-2316), `No operations.` then `Default mode: allow` (:5893-5899).
+    Anything else is None, a `Uid mode:` line (:5904-5906) included: never guessed."""
+    lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
+    if lines == ["No operations.", "Default mode: allow"]:
+        return "allow"
+    hit = re.match(r"^%s: (ignore|allow)(?:;.*)?$" % APP_OP, lines[0]) if len(lines) == 1 else None
+    return hit.group(1) if hit else None
+
+
+def uid_name(uid):
+    """(WO-015) A uid as `dumpsys activity` prints it (UserHandle.formatUid): 10297 → `u0a297`, 1000 → `1000`."""
+    uid = int(uid)
+    user, app = divmod(uid, 100000)
+    return str(uid) if uid < 10000 else "u%da%d" % (user, app - 10000) if app >= 10000 else "u%ds%d" % (user, app)
+
+
+def uid_records(text):
+    """(WO-015) `dumpsys activity processes`' `UID states:` section (ProcessList.java:4552-4554), {uid name: record}, or
+    None when the dump has none: a read that failed is never "gone".  Each entry is one line, `    UID u0a297:
+    UidRecord{918da87 u0a297 LAST bg:+2s676ms idle change:idle|procstate procs:0 seq(…)} caps=--------`, under the
+    2-space `  UID states:` and before the next 2-space header (`  UID validation:`)."""
+    records, inside = None, False
+    for line in (text or "").splitlines():
+        if re.match(r"^  UID states:\s*$", line):
+            records, inside = {}, True
+            continue
+        if inside and line.strip() and not line.startswith("   "):
+            inside = False
+        hit = re.match(r"^\s+UID (\S+): (UidRecord\{.*)$", line) if inside else None
+        if hit:
+            records[hit.group(1)] = hit.group(2).rstrip()
+    return records
+
+
+def uid_flags(record):
+    """(WO-015) A UidRecord (UidRecord.java toString): its process state, whether it went background (` bg:<age>`, set
+    when the uid's process state left the foreground), and whether it is idle (a bare ` idle`, never `change:idle`)."""
+    inside = re.search(r"UidRecord\{([^}]*)\}", record or "")
+    tokens = inside.group(1).split() if inside else []
+    return {"procstate": tokens[2] if len(tokens) > 2 else None,
+            "background": any(t.startswith("bg:") for t in tokens[3:]), "idle": "idle" in tokens[3:]}
+
+
+def gate_refusal(gate):
+    """(WO-015) Why a restriction would hold nothing here, or None: a RESTRICTION_FLAGS value other than `false` or
+    `null` (a read that failed is `unread`), or the app on, or not read off, the deviceidle allowlist."""
+    bad = ["%s=%s" % (f, gate.get(f)) for f in RESTRICTION_FLAGS if gate.get(f) not in ("false", "null")]
+    if gate.get("allowlisted") != "no":
+        bad.append("deviceidle whitelist: %s" % gate.get("allowlisted"))
+    return ", ".join(bad) or None
+
+
+def held_jobs(text, package, forced=()):
+    """(WO-015) The app's registered jobs (scheduled_jobs' section) that JobScheduler holds for the background
+    restriction while they are due, sorted.  Held: `readyNotRestrictedInBg: false` (JobStatus.java:3049-3054; with
+    `Satisfied constraints:` lacking BACKGROUND_NOT_RESTRICTED, MEASURED).  Due: `Run time: earliest=` is `none`, `0`
+    or past (`-…`) at the read (:3136-3142, relative to the dump), or the job is in `forced`, the jobs this step's own
+    `job:` ran with `run -f` (a forced run's override never shows in the dump: WO-015 piece 3).  MEASURED: a forced
+    job 999 held reads `earliest=+14m18s325ms`, due only because it was forced."""
+    blocks, job, inside = {}, None, False
+    for line in (text or "").splitlines():
+        if re.match(r"^\s*Registered \d+ jobs?:", line):
+            inside = True
+            continue
+        if inside and line and not line[0].isspace():
+            inside = False
+        if not inside:
+            continue
+        hit = re.match(r"^\s+JOB #\S+?/(-?\d+): \S+ (\S+?)/", line)
+        if hit:
+            job = int(hit.group(1)) if hit.group(2) == package else None
+            if job is not None:
+                blocks[job] = []
+        elif job is not None:
+            blocks[job].append(line)
+    held = []
+    for jid, body in blocks.items():
+        body = "\n".join(body)
+        earliest = re.search(r"^\s+Run time: earliest=([^,\s]+)", body, re.M)
+        due = earliest is not None and (earliest.group(1) in ("none", "0") or earliest.group(1).startswith("-"))
+        if re.search(r"^\s+readyNotRestrictedInBg: false\s*$", body, re.M) and (due or jid in forced):
+            held.append(jid)
+    return sorted(held)
+
+
+def blocked_alarms(text, package):
+    """(WO-015) The app's alarms AlarmManager holds for the restriction: the entries under `dumpsys alarm`'s `Pending
+    user blocked background alarms:` (AlarmManagerService.java:3190-3203), each `<TYPE> #<n>: Alarm{… <package>}` with
+    its dump lines below it, the list ending at a blank line (`none` when empty, MEASURED).  None when the dump has no
+    such section."""
+    out, inside = None, False
+    for line in (text or "").splitlines():
+        if re.match(r"^\s*Pending user blocked background alarms:\s*$", line):
+            out, inside = [], True
+            continue
+        if inside and not line.strip():
+            break
+        if inside and re.match(r"^\s*\S+ #\d+: Alarm\{", line) and re.search(r"\s%s\}" % re.escape(package), line):
+            out.append(line.strip())
+    return out
+
+
+def history_rows(text, package):
+    """(WO-015) The `Job history:` rows of a `dumpsys jobscheduler` read for the package, [(age ms, START|STOP, jobId)],
+    as jobStops reads them (HISTORY_ROW).  The history is one ring of 100 events for the whole device, filtered by
+    app only when dumped (JobPackageTracker.java:43, :54-60, :594), so an absent row proves nothing alone."""
+    rows, inside = [], False
+    for line in (text or "").splitlines():
+        if re.match(r"^\s*Job history:", line):
+            inside = True
+            continue
+        if inside and line.strip() and not HISTORY_ROW.match(line) and not line.startswith("     "):
+            inside = False
+        hit = HISTORY_ROW.match(line) if inside else None
+        if hit and hit.group(4) == package and history_age_ms(hit.group(1)) is not None:
+            rows.append((history_age_ms(hit.group(1)), hit.group(2), int(hit.group(3))))
+    return rows
 
 
 def _on_ios(c):
@@ -1088,7 +1511,9 @@ def _fetch_metrics(m):
         (FetchJobService.java:26-31) — JobScheduler records `onStartJob returned false` — and a delivered run reads
         `app called jobFinished`.  A row's age is relative to the dump; it is placed on the host clock from the
         header's `host_ms` (else run.json's capture_extras phase) and kept from the step's measure_from mark (launch
-        or trigger, run.json timings) on: the history spans the device's life.  `no-read` / `unread` as jobIds;
+        or trigger, run.json timings) on.  (WO-015) The history is one ring of 100 events for the whole device
+        (JobPackageTracker.java:43, :54-60), not the device's life: a busy device can evict a row before the
+        step's end.  `no-read` / `unread` as jobIds;
         `no-epoch` for a capture that cannot place a row (written before this metric, or another measure_from)."""
         path = os.path.join(c.path, JOBSCHEDULER)
         if not os.path.exists(path):
@@ -1234,9 +1659,131 @@ def _fetch_metrics(m):
             return "resumed-first" if y not in ("null", x) else "destroyed-first"
         return "-"
 
+    # ---- (WO-015) the background restriction ------------------------------------------------------------------------
+
+    def configureStatus(c):
+        """(WO-015) What each configure() the driver made resolved, its `status=` (the driver's `app=configure … outcome=ok
+        status=<n>`), in order: `2`, `1`; '-' when none resolved (rejected, or none made).  configureOutcome reads only
+        the outcome.  Whole log, own processes, as configureOutcome; early."""
+        own = _own_pids(m, c)
+        made = [c.norm[l] for l in c.lines if m.line_pid(l) in own and m.TAG + " app=configure " in c.norm[l]]
+        return ",".join(c.field(n, "status", "?") for n in made if c.field(n, "outcome") == "ok") or "-"
+
+    def restriction_record(c):
+        try:
+            with open(os.path.join(c.path, RESTRICTION)) as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return None
+
+    def appOpAtLaunch(c):
+        """(WO-015) RUN_ANY_IN_BACKGROUND as restrict() set and read it back before the step's launch: `ignore` (a
+        `backgroundRestricted: true` step) or `allow`; `no-read` where the capture has no restriction.txt (iOS, or a
+        capture from before)."""
+        record = restriction_record(c)
+        return "no-read" if record is None else record.get("now", "unset")
+
+    def restrictionGate(c):
+        """(WO-015) The preconditions restrict() read before a restricted launch, recorded: each RESTRICTION_FLAGS value
+        and `allowlisted=no|yes|unread`, as `<flag>=<value>,…`; '-' on an unrestricted step (none read); `no-read`
+        without restriction.txt.  A step whose preconditions do not hold is refused before its launch, so a scored one
+        shows them holding."""
+        record = restriction_record(c)
+        if record is None:
+            return "no-read"
+        gate = record.get("gate") or {}
+        return ",".join("%s=%s" % (k, gate[k]) for k in RESTRICTION_FLAGS + ("allowlisted",) if k in gate) or "-"
+
+    def lift_mark(c):
+        marks = [n for n in (c.norm[l] for l in c.lines)
+                 if m.TAG + " point=host " in n and " action=backgroundRestricted " in n]
+        return marks[-1] if marks else None
+
+    def jobsAtLift(c):
+        """(WO-015, piece 3) The app's jobs JobScheduler held for the restriction while due, just before the lift (its
+        mark's `held=`: Adb.lift_restriction, held_jobs): `999`, '-' for none, `unread`; `no-lift` without one."""
+        mark = lift_mark(c)
+        return c.field(mark, "held", "?") if mark else "no-lift"
+
+    def alarmsAtLift(c):
+        """(WO-015, piece 3) How many of the app's alarms AlarmManager held as `Pending user blocked background alarms:`
+        just before the lift (its mark's `alarms=`): a number, `unread`; `no-lift` without one."""
+        mark = lift_mark(c)
+        if not mark:
+            return "no-lift"
+        value = c.field(mark, "alarms", "?")
+        return int(value) if value.isdigit() else value
+
+    def historyBetweenMarks(c):
+        """(WO-015, piece 5) JobScheduler's runs of the app's jobs while it was backgrounded and restricted: the `Job
+        history:` rows of the lift's own read (lift-jobscheduler.txt, made before its set) placed on the host clock
+        (the read's `host_ms` less each row's age) and later than the `done_ms` of the step's last `background` or
+        `kill` mark before the lift — run_host stamps it after the handler's read-back.  `<jobId>:<START|STOP>=n,…`;
+        '-' for none, but only when the read still holds an older row of the app's (the history is a 100-event ring
+        for the whole device, so a row can be evicted: without an older one, `unread`); `unread` for a failed read too;
+        `no-lift`, `no-quiet` without the marks.  A row is placed by the read's end, so a row from just before
+        `done_ms` can only count against the step, never hide."""
+        quiet = lift = None
+        for n in (c.norm[l] for l in c.lines):
+            if m.TAG + " point=host " not in n:
+                continue
+            if " action=backgroundRestricted " in n:
+                lift = n
+                break
+            if " action=background " in n or " action=kill " in n:
+                quiet = n
+        if lift is None:
+            return "no-lift"
+        if quiet is None or not c.field(quiet, "done_ms", "").isdigit():
+            return "no-quiet"
+        try:
+            with open(os.path.join(c.path, LIFT_JOBS), errors="replace") as f:
+                text = f.read()
+        except OSError:
+            return "unread"
+        head = text.split("\n", 1)[0]
+        code, stamp = re.search(r"\(exit (-?\d+),", head), re.search(r"\bhost_ms=(\d+)", head)
+        if not stamp or (code and code.group(1) != "0") or not re.search(r"^\s*Job history:", text, re.M):
+            return "unread"
+        done, read = int(c.field(quiet, "done_ms")), int(stamp.group(1))
+        package = (c.meta or {}).get("package") or _package_of(c)
+        rows = [(read - age, kind, jid) for age, kind, jid in history_rows(text, package)]
+        between = ["%d:%s" % (jid, kind) for t, kind, jid in rows if t > done]
+        if between:
+            return tally(between)
+        return "-" if any(t <= done for t, _, _ in rows) else "unread"
+
+    def lift_split(c):
+        """The lift's `point=lift-begin` stamp (the device's clock) and the stamps of the app's delivery lines in the
+        window: the driver's `app=event=`, the SDK's `- Background Fetch event received:`, `point=headless`."""
+        begin = next((c._ts(l) for l in c.lines if re.search(re.escape(m.TAG) + r" point=lift-begin(?:\s|$)",
+                                                             c.norm[l])), None)
+        stamps = [c._ts(l) for l, n in own_window(c)
+                  if (SDK_LINE.match(l) and "- Background Fetch event received: " in n)
+                  or m.TAG + " app=event=" in n or m.TAG + " point=headless " in n]
+        return begin, [t for t in stamps if t is not None]
+
+    def deliveredBeforeLift(c):
+        """(WO-015, piece 6) The app's delivery lines (lift_split) stamped before the lift's `point=lift-begin` mark,
+        as run_host's `move-begin` anchors a move's deliveries: the count (lines, so one delivery counts its SDK and its
+        driver line); `no-lift` without the mark.  driverEvents and fetchTally count the whole step."""
+        begin, stamps = lift_split(c)
+        return "no-lift" if begin is None else sum(1 for t in stamps if t < begin)
+
+    def deliveredAfterLiftMs(c):
+        """(WO-015, piece 6) ms from the lift's `point=lift-begin` mark to the first delivery line after it (lift_split);
+        '-' for none, `no-lift` without the mark."""
+        begin, stamps = lift_split(c)
+        if begin is None:
+            return "no-lift"
+        after = [t - begin for t in stamps if t >= begin]
+        return int(round(min(after))) if after else "-"
+
     for fn in (fetchTally, jobIds, jobsRegistered, configureOutcome, jobsAtForceStop, bootBroadcasts, foreignLines,
                jobStops, jobsCancelled, rnHeadlessErrors, headlessNoTask, driverEvents, driverTally, driverFinishes,
-               appProcesses, fetchTimeoutSkewMs, headlessLatencyMs, lifecycleTally, restartOrder):
+               appProcesses, fetchTimeoutSkewMs, headlessLatencyMs, lifecycleTally, restartOrder,
+               configureStatus, appOpAtLaunch, restrictionGate, jobsAtLift, alarmsAtLift, historyBetweenMarks,
+               deliveredBeforeLift, deliveredAfterLiftMs):
         _extend(m.METRICS, fn.__name__, fn)
 
 
@@ -1287,7 +1834,7 @@ def _own_pids(lk, c):
 
 
 def _package_of(c):
-    """The capture's app package, from its jobscheduler.txt header (run.json does not record it)."""
+    """The capture's app package, from its jobscheduler.txt header (a fallback: run.json records it, run.py:1223)."""
     try:
         head = open(os.path.join(c.path, JOBSCHEDULER), errors="replace").readline()
     except OSError:
@@ -1344,10 +1891,59 @@ def _run(m):
                                  .replace("publish_native_ios.sh", "publish_native_fetch_ios.sh"))
             raise
     _rebind(m, "assert_native", assert_native)
-    return ["assert_native"]
+    original_set_accuracy = m.set_accuracy
+
+    def set_accuracy(dev, step, label):
+        """(WO-015) Before every launch, where the vendored call sets Location Accuracy (run.py:745): the app's
+        background restriction first (restrict), then the vendored set."""
+        restrict(dev, step, label)
+        return original_set_accuracy(dev, step, label)
+    _rebind(m, "set_accuracy", set_accuracy)
+    return ["assert_native", "set_accuracy"]
+
+
+def restrict(dev, step, label):
+    """(WO-015, piece 1) RUN_ANY_IN_BACKGROUND before every Android launch: `ignore` for a `backgroundRestricted: true`
+    step, `allow` for any other, so the step's status() and configure() run under it, and a restriction an earlier
+    step left (an aborted run's) is repaired here.  Before an `ignore` the preconditions are read and must hold
+    (Adb.restriction_gate, gate_refusal): otherwise the restriction holds nothing and the step would go red for a
+    reason that is not the restriction, so it is refused, the app-op set `allow` first.  The set is read back
+    (Adb.set_app_op); one that does not take refuses the step, as run.set_accuracy refuses a Location Accuracy that
+    does not.  What was read is the step's record (restriction.txt: appOpAtLaunch, restrictionGate); an app left
+    restricted is remembered for the restores (capture_extras, Adb.close).  The package comes from the label,
+    `<platform>.<scenario>.<variant>.<step>` (run.py:626), since set_accuracy is handed no platform."""
+    if not hasattr(dev, "set_app_op"):
+        return None
+    import labkit
+    package = labkit.platform(label.split(".", 1)[0], dev.os)["package"]
+    want = "ignore" if step.get("backgroundRestricted") is True else "allow"
+    record = {"package": package, "want": want}
+    dev.__dict__["_fetch_restriction"], dev.__dict__["_fetch_lift"] = record, None
+    restricted = dev.__dict__.setdefault("_fetch_restricted", set())
+    if want == "ignore":
+        record["gate"] = dev.restriction_gate(package)
+        why = gate_refusal(record["gate"])
+        if why:
+            undo = dev.set_app_op(package, "allow")
+            raise SystemExit("%s: %s — a background restriction would hold nothing here; nothing from this step is "
+                             "scored%s" % (label, why, "" if undo is None else " (and RUN_ANY_IN_BACKGROUND could not "
+                                                                                "be set allow: %s)" % undo))
+    record["was"] = dev.app_op(package)
+    restricted.add(package)
+    why = dev.set_app_op(package, want)
+    if why:
+        raise SystemExit("%s: RUN_ANY_IN_BACKGROUND could not be set %s for %s (%s); nothing from this step is scored"
+                         % (label, want, package, why))
+    record["now"] = want
+    if want == "allow":
+        restricted.discard(package)
+    return record
 
 
 seam("run.assert_native", "wrap", "run.py:302-317 (:316 wording)", "names TSBackgroundFetch")
+seam("run.set_accuracy", "wrap", "run.py:334-377 (called before every launch, :745)",
+     "(WO-015) RUN_ANY_IN_BACKGROUND set before every Android launch (ignore for `backgroundRestricted: true`, else "
+     "allow), its preconditions read first, both read back — seam: a pre-launch hook")
 seam("run.run_step eviction", "none", "run.py:719-725",
      "not overridden: bg-forge WO-191 evicts every installed com.transistorsoft.labs.* and .fetchlab.* app but the one "
      "under test (and force-stops every other Transistor app on Android), and flags a foreign headless process")

@@ -1,0 +1,79 @@
+name: restricted-soak-android
+description: >
+  (WO-015 D6 b, react-native-background-fetch#583; recorded once, outside the SUITE) The periodic fetch on its own
+  schedule, never forced: restricted-android's steps force or schedule each run, and this one waits for JobScheduler.
+  configure() with minimumFetchInterval 15 makes job 999 periodic with a 15-minute period and flex (BGTask.java:151):
+  JobScheduler runs it at once at configure(), the run the SDK drops without a log line (events-initial-ignored), and
+  next within the following 15 to 30 minutes (MEASURED 2026-12-14: `Run time: earliest=+14m52s209ms,
+  latest=+29m52s209ms` just after configure()).  So each window is 35 minutes.
+
+  THE STEPS, each after a `background` read-back (HOME, the uid idled and read back idle):
+    * control — not restricted: 35 minutes backgrounded, then the capture.  1 or more deliveries (fetchReceived).
+      Whether the lab image runs a backgrounded app's periodic job within one period is NOT CHECKED: if the control
+      delivers nothing, the soak shows nothing.
+    * restricted — `backgroundRestricted: true`: 35 minutes backgrounded and restricted, then the lift, then 35
+      minutes lifted.  Nothing delivered before the lift (deliveredBeforeLift 0) and no JobScheduler run of the app's
+      between the `background` mark and the lift's read (historyBetweenMarks `-`); the lift's held read names 999 (its
+      window opened 15 minutes after configure() and its deadline passed at 30); 1 or more deliveries after the lift
+      (fetchReceived counts the step, so with none before the lift, all of them are after it).
+
+  status() and configure()'s value are restricted-android's to assert: here `outcome: resolved`, and the restricted
+  step's configureOutcome and configureStatus are recorded (Cordova's configure() rejects for a restricted app once
+  the native fix ships).  About 106 minutes a bridge, so a run takes `--timeout` 7200 or more.
+platforms: [react-native, capacitor, flutter, cordova]
+not_applicable:
+  ios: "2026-12-14 — the background restriction is Android's: the app-op RUN_ANY_IN_BACKGROUND, read by
+    ActivityManager.isBackgroundRestricted(); iOS's status() reads Background App Refresh (WO-015)."
+measure_from: launch
+steps:
+  - name: control
+    settle: 10
+    after: 2110
+    config: {minimumFetchInterval: 15, stopOnTerminate: true, enableHeadless: false, startOnBoot: false}
+    hooks:
+      - api: status
+        outcome: resolved
+    actions:
+      - {after: {api: "status#0"}, delay_s: 3, background: true}
+    expect:
+      crashes: 0
+      appOpAtLaunch: allow
+      jobsRegistered: "999"
+      fetchReceived: ">=1"
+      fetchTally: any
+      driverEvents: any
+      duplicateJobs: 0
+      jobIds: "999"
+      headlessEvents.fetch: 0
+      bootBroadcasts: any
+
+  - name: restricted
+    backgroundRestricted: true
+    settle: 10
+    after: 4220
+    config: {minimumFetchInterval: 15, stopOnTerminate: true, enableHeadless: false, startOnBoot: false}
+    hooks:
+      - api: status
+        outcome: resolved
+    actions:
+      - {after: {api: "status#0"}, delay_s: 3, background: true}
+      - {after: {point: host}, delay_s: 2100, backgroundRestricted: false}
+    expect:
+      crashes: 0
+      configureOutcome: any
+      configureStatus: any
+      appOpAtLaunch: ignore
+      restrictionGate: any
+      jobsRegistered: "999"
+      jobsAtLift: "999"
+      alarmsAtLift: 0
+      historyBetweenMarks: "-"
+      deliveredBeforeLift: 0
+      deliveredAfterLiftMs: any
+      fetchReceived: ">=1"
+      fetchTally: any
+      driverEvents: any
+      duplicateJobs: 0
+      jobIds: "999"
+      headlessEvents.fetch: 0
+      bootBroadcasts: any

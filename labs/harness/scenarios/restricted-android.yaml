@@ -1,0 +1,370 @@
+name: restricted-android
+description: >
+  (WO-015, react-native-background-fetch#583) A background-restricted app: the user's "Restricted" battery setting,
+  which ActivityManager.isBackgroundRestricted() reads, is the app-op RUN_ANY_IN_BACKGROUND `ignore` (MEASURED on Lab1,
+  Android 16, 2026-12-14: with Settings' "Allow background usage" off, `cmd appops get <pkg> RUN_ANY_IN_BACKGROUND`
+  reads `RUN_ANY_IN_BACKGROUND: ignore`; WO-015's Log).  Android then holds the app's jobs and alarms while its uid is
+  idle (AppStateTrackerImpl.java:1183-1186; an active uid is exempt, :1171-1173 and, for alarms, :1127-1129), and the
+  SDK's status() answers STATUS_AVAILABLE all the same before tsbackgroundfetch 4.1.2 (BackgroundFetch.status(),
+  916231c).  This scenario proves both: that no fetch event fires while the app is restricted and its uid is idle, and
+  that status() answers 1 (STATUS_DENIED).  Android idles a backgrounded uid 60 s after it leaves the foreground
+  (ActivityManagerConstants.java:253, OomAdjuster.java:3990; MEASURED `bg:+1m0s963ms idle` on Lab1).  `background:
+  true` idles it at once, so the first minute, in which a restricted app's job that comes due still runs (MEASURED on
+  Lab1, WO-015's Log), is outside these steps.
+
+  THE PIECES (fetch_pack.py, WO-015's Test plan): `backgroundRestricted: true` sets the app-op `ignore` before the
+  launch (every other Android step sets `allow`), after reading its preconditions (both activity_manager flags false or
+  null, the app off the deviceidle allowlist: restrictionGate), and reads it back; `background: true` presses HOME and
+  idles the uid (`am make-uid-idle`), read back from `dumpsys activity processes`' UID states (`bg:`, then ` idle`);
+  `kill: true` reads the uid back gone; `backgroundRestricted: false` is the lift, mid-step: it reads `dumpsys
+  jobscheduler <pkg>` and `dumpsys alarm` (jobsAtLift, alarmsAtLift, historyBetweenMarks), marks `point=lift-begin`,
+  and sets `allow` (deliveredBeforeLift and deliveredAfterLiftMs split the deliveries at that mark).
+
+  THE STEPS (each launches restricted or not; `configure()` with minimumFetchInterval 15 runs job 999 at once in the
+  foreground, the run the SDK drops — events-initial-ignored — which is the older history row historyBetweenMarks
+  needs to read `-` rather than `unread`):
+    * control — backgrounded, not restricted: the one-shot task (scheduleTask, delay 20 s, JobScheduler) runs on its own
+      (fc_applied_constraints=0 on the lab image: FlexibilityController holds nothing), then `job: 999` 3 s after it.
+      Both delivered; status() 2.  The one-shot runs when JobScheduler's delay alarm fires, a non-exact alarm whose
+      window is 75% of the delay (TimeController.java:390-392, AlarmManagerService.java:1352-1363): MEASURED 35.0 s
+      after scheduleTask (2026-12-14, Lab1), the window's end.
+    * control-alarm — the same one-shot through AlarmManager (forceAlarmManager, delay 20 s).  The SDK's manifest grants
+      SCHEDULE_EXACT_ALARM only up to API 33, so on Android 16 the alarm is presumably the inexact setAndAllowWhileIdle
+      (BGTask.java:182-186, INFERRED), delivered within 75% of the delay after it: by 35 s after scheduleTask, as the
+      job one-shot.  Not 60 s: that alarm came 105.0 s after scheduleTask (MEASURED, its window's end), and from about
+      70 s after HOME Android freezes the app as a cached process.  On Capacitor the alarm then reached the SDK and the
+      plugin, and not the driver's JS (sweep 20261214-155159, WO-015's Log).  Not the restriction: the unrestricted
+      control-alarm missed it the same way.  The freezer is the likely cause, INFERRED.  So every delivery and lift
+      here falls within 45 s of the `background` mark.
+    * control-headless — stopOnTerminate false, enableHeadless true; `kill`, then `job: 999`: one headless delivery.
+    * restricted-task — control's one-shot, restricted: the lift 38 s after the `background` mark (itself 3.5 to 4.1 s
+      after scheduleTask), so about 7 s after the 35 s at which control's unrestricted one-shot ran.  A lift before that would show
+      nothing: JobScheduler would not have run it yet either.  Nothing delivered before the lift, no history row between
+      the `background` mark and the lift's read, the lift's held read names the task's job (-1681675378), and the task
+      is delivered within the bound after the lift.
+    * restricted-alarm — control-alarm's, restricted; the lift 38 s after the `background` mark, as restricted-task's
+      (past the 35 s window): nothing before it, the alarm listed blocked, delivered within the bound after it.
+    * restricted-periodic — `job: 999` while restricted and idle: JobScheduler answers `Running job [FORCED]` and holds
+      it (MEASURED 2026-12-14); the lift's held read names 999, and the held forced run is delivered once, within the
+      bound after the lift (MEASURED 21 to 26 ms on every bridge).
+    * restricted-headless — as control-headless, restricted: no headless delivery before the lift, no history row
+      between the kill and the lift; the lift brings one headless delivery, within the bound (MEASURED 148 to 245 ms,
+      a process start), and its task finishes.
+    * restricted-foreground — restricted, the app on screen: an active uid is not restricted (AppStateTrackerImpl.java:
+      1171-1173), so control's two deliveries both come.  status() 1.
+
+  PREDICTED at the current pins (WO-015, D5 a): the no-fire, held and after-lift rows green on all four bridges; red:
+  status() (2, not 1) in every restricted step; configureStatus `2` on React Native, Capacitor and Flutter; on Cordova,
+  configureOutcome `ok` and configureStatus `2` where its platform_expect says the configure() a restricted app makes
+  is rejected (Cordova's configure() rejects unless status() is 2: src/typescript/index.ts).  On the fix all green.
+  Outside the SUITE until it is green on the fix (WO-015's Verification).
+
+  React Native pauses JS timers while the app is in the background, and the driver's finish() is a 1000 ms
+  setTimeout (finishDelayMs): MEASURED no finish for a backgrounded delivery within the window (2026-12-14).  So a
+  backgrounded step records fetchFinished, jobFinished, and a one-shot's job left in jobIds, as `any`: the driver's
+  timers, not the restriction.  control-headless, restricted-headless and restricted-foreground finish, and assert
+  it.
+
+  D (20 s), the lifts' delays and the bound after a lift (deliveredAfterLiftMs) were calibrated on Lab1 on 2026-12-14
+  with React Native (WO-015's Log).
+platforms: [react-native, capacitor, flutter, cordova]
+not_applicable:
+  ios: "2026-12-14 — the background restriction is Android's: the app-op RUN_ANY_IN_BACKGROUND, read by
+    ActivityManager.isBackgroundRestricted(); iOS's status() reads Background App Refresh (WO-015)."
+measure_from: launch
+steps:
+  - name: control
+    settle: 10
+    after: 50
+    hooks:
+      - api: status
+        returns: {$: {type: number, equals: 2}}
+      - api: scheduleTask
+        args: {taskId: com.transistorsoft.fetchlab.task, delay: 20000, periodic: false}
+        outcome: resolved
+    events:
+      - subscribe: configure
+        args: {minimumFetchInterval: 15, stopOnTerminate: true, enableHeadless: false, startOnBoot: false}
+        min: 2
+        max: 2
+        returns: {$: {type: string, equals: com.transistorsoft.fetchlab.task}}
+    actions:
+      - {after: {api: "scheduleTask#1"}, delay_s: 2, background: true}
+      - {after: {event: configure@0}, delay_s: 3, job: 999}
+    expect:
+      crashes: 0
+      configureStatus: "2"
+      appOpAtLaunch: allow
+      jobsRegistered: "-1681675378,999"
+      fetchReceived: 2
+      # React Native pauses JS timers while the app is in the background, and the driver's finish() is a setTimeout
+      # (finishDelayMs, 1000 ms): MEASURED no `app=finish` for a backgrounded delivery in the window (2026-12-14).
+      # So the finish, and a one-shot's job leaving jobIds, are the driver's, not the restriction's: recorded.
+      fetchFinished: any
+      jobFinished: any
+      jobIds: any
+      duplicateJobs: 0
+      fetchTally: any
+      headlessEvents.fetch: 0
+      bootBroadcasts: any
+    platform_expect:
+      react-native: {driverTally: "fetch:com.transistorsoft.fetchlab.task=1,fetch:react-native-background-fetch=1"}
+      capacitor: {driverTally: "fetch:capacitor-background-fetch=1,fetch:com.transistorsoft.fetchlab.task=1"}
+      flutter: {driverTally: "fetch:com.transistorsoft.fetchlab.task=1,fetch:flutter_background_fetch=1"}
+      cordova: {driverTally: "fetch:com.transistorsoft.fetchlab.task=1,fetch:cordova-background-fetch=1"}
+
+  - name: control-alarm
+    settle: 10
+    after: 50
+    hooks:
+      - api: status
+        returns: {$: {type: number, equals: 2}}
+      - api: scheduleTask
+        args: {taskId: com.transistorsoft.fetchlab.task, delay: 20000, periodic: false, forceAlarmManager: true}
+        outcome: resolved
+    events:
+      - subscribe: configure
+        args: {minimumFetchInterval: 15, stopOnTerminate: true, enableHeadless: false, startOnBoot: false}
+        min: 1
+        max: 1
+        returns: {$: {type: string, equals: com.transistorsoft.fetchlab.task}}
+    actions:
+      - {after: {api: "scheduleTask#1"}, delay_s: 2, background: true}
+    expect:
+      crashes: 0
+      configureStatus: "2"
+      appOpAtLaunch: allow
+      # The alarm task's `- registerTask:` names no jobId (BackgroundFetch.java:255-258): the fetch job's alone.
+      jobsRegistered: "999"
+      fetchReceived: 1
+      fetchFinished: any
+      fetchTally: "com.transistorsoft.fetchlab.task=1"
+      duplicateJobs: 0
+      jobIds: "999"
+      headlessEvents.fetch: 0
+      bootBroadcasts: any
+
+  - name: control-headless
+    settle: 10
+    after: 40
+    stopOnTerminate: false
+    config: {stopOnTerminate: false, enableHeadless: true, minimumFetchInterval: 15, startOnBoot: false}
+    hooks:
+      - api: status
+        returns: {$: {type: number, equals: 2}}
+    actions:
+      - {after: {api: "status#0"}, delay_s: 3, kill: true}
+      # `point: host` matches ANY host mark: here the kill's, the only one before it.
+      - {after: {point: host}, delay_s: 3, job: 999}
+    expect:
+      crashes: 0
+      configureStatus: "2"
+      appOpAtLaunch: allow
+      jobsRegistered: "999"
+      fetchReceived: 1
+      headlessEvents.fetch: 1
+      headlessEvents.timeout: 0
+      headlessCalls: "finish:ok=1"
+      fetchFinished: 1
+      jobFinished: 1
+      appProcesses: 2
+      duplicateJobs: 0
+      jobIds: "999"
+      bootBroadcasts: any
+
+  - name: restricted-task
+    backgroundRestricted: true
+    settle: 10
+    after: 50
+    hooks:
+      - api: status
+        returns: {$: {type: number, equals: 1}}
+      - api: scheduleTask
+        args: {taskId: com.transistorsoft.fetchlab.task, delay: 20000, periodic: false}
+        outcome: resolved
+    events:
+      - subscribe: configure
+        args: {minimumFetchInterval: 15, stopOnTerminate: true, enableHeadless: false, startOnBoot: false}
+        min: 1
+        max: 1
+        returns: {$: {type: string, equals: com.transistorsoft.fetchlab.task}}
+    actions:
+      - {after: {api: "scheduleTask#1"}, delay_s: 2, background: true}
+      # 38 s after the `background` mark (3.5 s after scheduleTask): past the 35 s at which control's one-shot ran.
+      - {after: {point: host}, delay_s: 38, backgroundRestricted: false}
+    expect:
+      crashes: 0
+      configureStatus: "1"
+      appOpAtLaunch: ignore
+      restrictionGate: any
+      jobsRegistered: "-1681675378,999"
+      jobsAtLift: "-1681675378"
+      alarmsAtLift: 0
+      historyBetweenMarks: "-"
+      deliveredBeforeLift: 0
+      deliveredAfterLiftMs: "<2000"
+      fetchReceived: 1
+      fetchTally: "com.transistorsoft.fetchlab.task=1"
+      # React Native pauses JS timers while the app is in the background, and the driver's finish() is a setTimeout
+      # (finishDelayMs, 1000 ms): MEASURED no `app=finish` for a backgrounded delivery in the window (2026-12-14).
+      # So the finish, and a one-shot's job leaving jobIds, are the driver's, not the restriction's: recorded.
+      fetchFinished: any
+      jobFinished: any
+      jobIds: any
+      duplicateJobs: 0
+      headlessEvents.fetch: 0
+      bootBroadcasts: any
+    platform_expect:
+      cordova: {configureOutcome: "event-arm=rejected", configureStatus: "-"}
+
+  - name: restricted-alarm
+    backgroundRestricted: true
+    settle: 10
+    after: 50
+    hooks:
+      - api: status
+        returns: {$: {type: number, equals: 1}}
+      - api: scheduleTask
+        args: {taskId: com.transistorsoft.fetchlab.task, delay: 20000, periodic: false, forceAlarmManager: true}
+        outcome: resolved
+    events:
+      - subscribe: configure
+        args: {minimumFetchInterval: 15, stopOnTerminate: true, enableHeadless: false, startOnBoot: false}
+        min: 1
+        max: 1
+        returns: {$: {type: string, equals: com.transistorsoft.fetchlab.task}}
+    actions:
+      - {after: {api: "scheduleTask#1"}, delay_s: 2, background: true}
+      # 38 s after the `background` mark (3.5 s after scheduleTask): past the alarm's 35 s window, as restricted-task's.
+      - {after: {point: host}, delay_s: 38, backgroundRestricted: false}
+    expect:
+      crashes: 0
+      configureStatus: "1"
+      appOpAtLaunch: ignore
+      restrictionGate: any
+      jobsRegistered: "999"
+      jobsAtLift: "-"
+      alarmsAtLift: 1
+      historyBetweenMarks: "-"
+      deliveredBeforeLift: 0
+      deliveredAfterLiftMs: "<2000"
+      fetchReceived: 1
+      fetchFinished: any
+      fetchTally: "com.transistorsoft.fetchlab.task=1"
+      duplicateJobs: 0
+      jobIds: "999"
+      headlessEvents.fetch: 0
+      bootBroadcasts: any
+    platform_expect:
+      cordova: {configureOutcome: "event-arm=rejected", configureStatus: "-"}
+
+  - name: restricted-periodic
+    backgroundRestricted: true
+    settle: 10
+    after: 40
+    # The boot configure(), not an `events:` declaration: a declaration asserts what its delivery returns, and this
+    # step asserts only that the held forced run is delivered once, within the bound after the lift.
+    config: {minimumFetchInterval: 15, stopOnTerminate: true, enableHeadless: false, startOnBoot: false}
+    hooks:
+      - api: status
+        returns: {$: {type: number, equals: 1}}
+    actions:
+      - {after: {api: "status#0"}, delay_s: 3, background: true}
+      - {after: {point: host}, delay_s: 2, job: 999}
+      - {after: {point: host}, delay_s: 10, backgroundRestricted: false}
+    expect:
+      crashes: 0
+      configureStatus: "1"
+      appOpAtLaunch: ignore
+      restrictionGate: any
+      jobsRegistered: "999"
+      jobsAtLift: "999"
+      alarmsAtLift: 0
+      historyBetweenMarks: "-"
+      deliveredBeforeLift: 0
+      deliveredAfterLiftMs: "<2000"
+      fetchReceived: 1
+      fetchTally: any
+      driverEvents: "fetch=1"
+      duplicateJobs: 0
+      jobIds: "999"
+      headlessEvents.fetch: 0
+      bootBroadcasts: any
+    platform_expect:
+      cordova: {configureOutcome: "boot=rejected", configureStatus: "-"}
+
+  - name: restricted-headless
+    backgroundRestricted: true
+    settle: 10
+    after: 45
+    stopOnTerminate: false
+    config: {stopOnTerminate: false, enableHeadless: true, minimumFetchInterval: 15, startOnBoot: false}
+    hooks:
+      - api: status
+        returns: {$: {type: number, equals: 1}}
+    actions:
+      - {after: {api: "status#0"}, delay_s: 3, kill: true}
+      - {after: {point: host}, delay_s: 3, job: 999}
+      - {after: {point: host}, delay_s: 12, backgroundRestricted: false}
+    expect:
+      crashes: 0
+      configureStatus: "1"
+      appOpAtLaunch: ignore
+      restrictionGate: any
+      jobsRegistered: "999"
+      jobsAtLift: "999"
+      alarmsAtLift: 0
+      historyBetweenMarks: "-"
+      deliveredBeforeLift: 0
+      deliveredAfterLiftMs: "<2000"
+      fetchReceived: 1
+      headlessEvents.fetch: 1
+      headlessEvents.timeout: 0
+      headlessCalls: "finish:ok=1"
+      fetchFinished: 1
+      jobFinished: 1
+      appProcesses: 2
+      duplicateJobs: 0
+      jobIds: "999"
+      bootBroadcasts: any
+    platform_expect:
+      cordova: {configureOutcome: "boot=rejected", configureStatus: "-"}
+
+  - name: restricted-foreground
+    backgroundRestricted: true
+    settle: 10
+    after: 50
+    hooks:
+      - api: status
+        returns: {$: {type: number, equals: 1}}
+      - api: scheduleTask
+        args: {taskId: com.transistorsoft.fetchlab.task, delay: 20000, periodic: false}
+        outcome: resolved
+    events:
+      - subscribe: configure
+        args: {minimumFetchInterval: 15, stopOnTerminate: true, enableHeadless: false, startOnBoot: false}
+        min: 2
+        max: 2
+        returns: {$: {type: string, equals: com.transistorsoft.fetchlab.task}}
+    actions:
+      - {after: {event: configure@0}, delay_s: 3, job: 999}
+    expect:
+      crashes: 0
+      configureStatus: "1"
+      appOpAtLaunch: ignore
+      restrictionGate: any
+      jobsRegistered: "-1681675378,999"
+      fetchReceived: 2
+      fetchFinished: 2
+      jobFinished: 2
+      duplicateJobs: 0
+      fetchTally: any
+      jobIds: "999"
+      headlessEvents.fetch: 0
+      bootBroadcasts: any
+    platform_expect:
+      react-native: {driverTally: "fetch:com.transistorsoft.fetchlab.task=1,fetch:react-native-background-fetch=1"}
+      capacitor: {driverTally: "fetch:capacitor-background-fetch=1,fetch:com.transistorsoft.fetchlab.task=1"}
+      flutter: {driverTally: "fetch:com.transistorsoft.fetchlab.task=1,fetch:flutter_background_fetch=1"}
+      cordova: {driverTally: "fetch:com.transistorsoft.fetchlab.task=1,fetch:cordova-background-fetch=1",
+                configureOutcome: "event-arm=rejected", configureStatus: "-"}

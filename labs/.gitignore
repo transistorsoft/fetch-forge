@@ -2,11 +2,17 @@
 
 # Raw capture evidence: large and regenerable (harness/run.py).  summary.txt and run.json are kept — they are the
 # scored result.  jobscheduler.txt is the host's `dumpsys jobscheduler <pkg>` read (fetch pack), raw like logcat.txt;
-# transistor_log.db is the empty file run.py still writes (fetch has no SDK database).
+# transistor_log.db is the empty file run.py still writes (fetch has no SDK database).  (WO-015) restriction.txt is
+# what the pack set and read before a launch, and the two lift-*.txt its `dumpsys jobscheduler` and `dumpsys alarm`
+# reads at a lift: raw too, and summary.txt carries what they were read for (appOpAtLaunch, restrictionGate,
+# jobsAtLift, alarmsAtLift, historyBetweenMarks).
 captures/**/logcat.txt
 captures/**/transistor_log.db
 captures/**/top-activity.txt
 captures/**/jobscheduler.txt
+captures/**/restriction.txt
+captures/**/lift-jobscheduler.txt
+captures/**/lift-alarm.txt
 captures/**/*.png
 
 # Device claims and the live log streams (harness/devices.py, backends.py).  The machine-wide claims, shared with

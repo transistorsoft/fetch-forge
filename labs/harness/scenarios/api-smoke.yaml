@@ -15,8 +15,9 @@ description: >
       src/index.ts's BackgroundFetch declares no such member.  `absent_on` reads `absent` there and anything else
       red; every other bridge is held to the types' function.
     * status() and start() — resolve a BackgroundFetchStatus: a number, one of 0/1/2 (STATUS_RESTRICTED, _DENIED,
-      _AVAILABLE).  Android's SDK answers STATUS_AVAILABLE always (BackgroundFetch.java status()); the shape is what is
-      asserted, the value is recorded on the line.
+      _AVAILABLE).  Android's SDK answers STATUS_AVAILABLE for an app whose background activity is not restricted,
+      and this scenario never restricts it (from tsbackgroundfetch 4.1.2 a restricted app on Android 9+ answers
+      STATUS_DENIED: restricted-android, WO-015); the shape is what is asserted, the value is recorded on the line.
     * scheduleTask(TaskConfig) — resolves a boolean, true.  A one-shot task 10 minutes out, stopped by the next hook so
       nothing fires after the step (or in the next scenario).
     * stop(taskId) and stop() — resolve a boolean, true.  stop(taskId) stops the custom task; stop() with no argument
@@ -70,7 +71,7 @@ description: >
       com.transistorsoft.fetchlab.smoke`), stop#7 job 999, and no TypeError (MEASURED, its logcat).
 
   WHAT ELSE IT READS (WO-002 review: the hooks alone pass with a broken SDK — status/start answer 2 on Android
-  whatever happens, and stop() answers true):
+  for an app whose background activity is not restricted, as here (WO-015), and stop() answers true):
     * configureOutcome ok (implicit, the pack's): the boot configure() the rest acts on resolved.
     * jobsRegistered `-592898938,999`: the SDK asked JobScheduler for the fetch job (999) and the smoke task's job
       (the String hashCode of com.transistorsoft.fetchlab.smoke) — `- registerTask: … (jobId: N)`, measured from the
