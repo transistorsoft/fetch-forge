@@ -1,7 +1,7 @@
 ---
 id: WO-017
 title: On Android, a WebView page frozen 60 s after HOME (Chromium 143 and later) holds a Capacitor app's fetch and timeout until the app comes back, and the SDK never ends the run itself, so the job keeps a wake lock and, once past 10 minutes, counts against the app's JobScheduler timeout quota
-status: approved
+status: verify
 created: 2026-12-15
 platforms: [android]
 submodules: [native/background-fetch, capacitor/background-fetch, cordova/background-fetch, docforge]
@@ -173,12 +173,12 @@ supersedes: []
 ## Verification
 
 - [x] D1 and D2 decided: as recommended (Chris, 2026-12-15)
-- [ ] D1 (a)'s two preconditions MEASURED on a frozen Capacitor page
-- [ ] The D2 unit test passes
-- [ ] `webview-freeze-android` PASS on all four bridges, on Lab1 and Lab2
-- [ ] Docs published (Change 3)
-- [ ] iOS: WKWebView in a background launch looked at, or left out by decision
-- [ ] `capacitor-background-fetch#28` and `#32` are closed; replying there is Chris's call
+- [x] D1 (a)'s two preconditions MEASURED on a frozen Capacitor page (Lab1, probe runs A-E and A-T: Log, 2026-12-15, "In progress")
+- [x] The D2 unit test passes (`testWO017TimeoutEndsUnfinishedRun`, with three more; `TSBackgroundFetchTest` 48/48 on the native branch: Log, 2026-12-15)
+- [x] `webview-freeze-android` PASS on all four bridges, on Lab1 and Lab2 (sweeps `20261215-134251`, Lab1, and `20261215-135612`, Lab2; FIX red where predicted, `20261215-140923`: Log, 2026-12-15, "`webview-freeze-android` written and swept")
+- [ ] Docs published (Change 3) (written, and built with `forge.py site`; publishing, `./forge publish docs`, is Chris's)
+- [ ] iOS: WKWebView in a background launch looked at, or left out by decision (no decision yet; Out of scope lists it)
+- [x] `capacitor-background-fetch#28` and `#32` are closed (#28 by the stale bot, 2024-10-27; #32 on 2025-02-20); replying there is Chris's call (replies drafted in the hand-over note, not posted)
 
 ## Log
 
@@ -190,3 +190,128 @@ supersedes: []
   - Change 3: the docs.
 
   Status `approved`. No branch yet.
+- 2026-12-15 — **In progress,** on the brief from the WebView-freeze session: D1 (b) and Change 3 first; D1 (a) held until its two preconditions are MEASURED; D2 (a) once WO-016's change is merged. Worktree `happy-jang-cf90ed`.
+  - **Branches,** each `fix/WO-017-android-webview-freeze`, none pushed: fetch-forge from `5970d7d`; capacitor from master `7075d57`; cordova from master `669c963`; native from master `ab954a5`, WO-016's merge.
+  - **Re-verified before code:**
+    - Capacitor `7075d57` and Capacitor 8.5.3: every cited line matches.
+    - Native `ab954a5`: the lines moved, the code did not.
+      - The non-headless `onTimeout` hands the timeout over at `BGTask.java:214-218`.
+      - `finish()` is `:106-118`, `BackgroundFetch.finish(taskId)` `:198-215`.
+      - WO-016 added `cancelTimeout()` and `onTimeout`'s early return on `mTimedout`.
+  - **Change 3 and D1 (b), the docs:**
+    - docforge: a shared partial, `src/partials/android-webview-freeze.md`, on Cordova's and Capacitor's Setup pages. Capacitor's Setup page gets a `useLegacyBridge` section. Both Examples pages carry a warning that links there. `forge.py site` builds, and both anchors resolve.
+    - The Capacitor and Cordova READMEs: an "Android: the frozen page" section, and a bullet under Android.
+    - **Capacitor's account of `useLegacyBridge`** (NOT CHECKED in D1 (b)): "Use legacy addJavascriptInterface instead of the new and more secure addWebMessageListener", since 4.5.0, default `false` (`@capacitor/cli` 8.5.3, `dist/declarations.d.ts:254-261`; capacitorjs.com/docs/config). The Capacitor docs quote it.
+    - The docs say JobScheduler holds the wake lock. The alarm path (`forceAlarmManager`) holds its own for only 64 s (`FetchAlarmReceiver.java:20-22`).
+    - No changelog entry: docs only.
+  - **Scope check, D1 (a)'s NOT CHECKED item:** `stop()` (`src/index.ts:339`) does not touch the listener, and the plugin has no `removeAllListeners`. Only `configure` adds the listener and drops it.
+  - **D2 (a), native, on WO-016's merge (`ab954a5`):**
+    - **Merged first:** native master `ab954a5` is "Merge branch 'fix/WO-016-android-stop-leaves-bgtask-live'" (Chris, 2026-12-15 11:56), over WO-016's `511dbb1`. WO-016's own Log still said `in-progress` when D2 started.
+    - **As built:**
+      - Once `BGTask.onTimeout` has handed a timeout to the bridge's callback (outside headless mode), it starts a grace of `FINISH_GRACE_TIME` (5000 ms).
+      - If the run is still unfinished and still the one listed for its taskId when the grace runs out, the SDK logs a warning, `[BGTask] <taskId> not finished 5000 ms after its timeout: the SDK finishes it. …`, and calls `BackgroundFetch.finish(taskId)`.
+      - `finish()` cancels the grace. `cancelTimeout()` does not: `onStopJob` calls it, and a stop that comes inside the grace must not cancel it.
+      - The listed-run check exists because `finish(taskId)` ends whichever run is listed for the taskId, and that must never be a newer run.
+      - The headless branch and `onTimeout`'s other paths do not change. A timeout that finds no callback starts no grace: see "Adjacent" below.
+    - **Red, MEASURED** (Robolectric, `testDebugUnitTest --tests '*TSBackgroundFetchTest.testWO01*'`), with the tests and the constant only: `testWO017TimeoutEndsUnfinishedRun`, `testWO017StopInsideGraceStillEndsRun` and the changed `testWO016StopThenTimerDeliversOneTimeout` failed with `the SDK's finish expected:<1> but was:<0>`. The guards passed: `testWO017AppFinishInsideGraceEndsRunOnce` and `testWO017GraceEndsOnlyItsOwnRun`.
+    - **Green on the fix:** the module's unit tests, `TSBackgroundFetchTest` 48/48 and `ExampleUnitTest` 1/1, also on a forced re-run (`--rerun`). Lint: 3 warnings, none new (`ObsoleteSdkInt` at `BGTask.java`'s KITKAT check, `StaticFieldLeak` at `BackgroundFetch.java:40`, `ObsoleteLintCustomCheck`).
+    - **The guards pin their lines (MEASURED by mutation):**
+      - With the grace cancelled in `cancelTimeout()`, `testWO017StopInsideGraceStillEndsRun` fails.
+      - Without the listed-run check, `testWO017GraceEndsOnlyItsOwnRun` fails.
+    - **The test's name** is the module's form, beside `testWO015…` and `testWO016…`: `testWO017TimeoutEndsUnfinishedRun` for the Test plan's `test_wo_017_timeout_ends_unfinished_run`.
+    - **WO-016's tests:**
+      - `testWO016StopThenTimerDeliversOneTimeout` asserted that the stopped run was still listed and unfinished 88 s after the delivery. D2 ends it 5 s after the stop's timeout. So its "stays listed" check moved to right after the stop, and its end now expects the SDK's finish.
+      - `testWO016TimerOnlyDeliversOneTimeout`'s comment no longer says that the app's late finish ends the run.
+      - One timeout per run, which those tests pin, is unchanged.
+    - **What changes from WO-016:** outside headless mode, a stopped run stays open for the app's `finish(taskId)` for 5 s, no longer until the next run of its taskId. WO-017's changelog entry says so. WO-016's entry, also unreleased, is left as it is: reconcile the two at the release.
+    - **Adjacent, not folded in** (pre-existing): outside headless mode with no fetch callback (`mFetchCallback` null), `doFetch` delivers nothing and `onTimeout` hands nothing over, so the run stays open as before. That happens when a job runs before `configure()` in a process that is not headless. It gets its own work order, if wanted.
+  - **D1 (a), drafted on the capacitor branch:**
+    - `BackgroundFetchPlugin` sends fetch and timeout as the window event `BackgroundFetch.fetch` with `getBridge().triggerWindowJSEvent` (`Bridge.java:895-901`: `eval` → `evaluateJavascript`). This replaces `notifyListeners`, and the Java `EVENT_FETCH` constant is dropped.
+    - `src/index.ts` listens with `window.addEventListener` on Android only, because iOS still sends through `notifyListeners` (`BackgroundFetchPlugin.swift:143`, `:153`, `:164`). `configure` drops the previous window listener as it drops the old subscriber.
+    - `tsc --noEmit` and the plugin's `scripts/preflight.sh` pass: the tarball has 22 files against 8.2.0's npm tarball, none added or removed, and the strict TS consumer compiles.
+  - **D1 (a)'s preconditions, MEASURED on Lab1** (manual probe runs, as WO-002's). The script and raw logs are outside the repo, beside the hand-over note.
+    - **The builds** are the fetch lab's Capacitor app with native `4.1.1-master-399765c`:
+      - A: the plugin branch's D1 (a) draft, default bridge;
+      - B: the released plugin, `7075d57`, with `android.useLegacyBridge: true`.
+    - **The probe** logs the Page Lifecycle `freeze`/`resume`, and calls `BackgroundFetch.finish(taskId)` synchronously in the fetch callback (mode E) or in the timeout callback only (mode T).
+    - **Each run:** HOME; a `cmd jobscheduler run -f` about 70 s after HOME, about 10 s into the freeze; the app brought back about 90 s (E) or 145 s (T) after HOME.
+    - **A-E** (D1 (a), sync finish in the fetch callback):
+      - HOME 12:10:20.3; `freeze` 12:11:21.221.
+      - The SDK's delivery 12:11:31.794; the probe's callback ran 5 ms later, `hidden=true`, 10.6 s into the freeze.
+      - Its `finish()` call 31.799; native `- finish:` and `- jobFinished` 31.801.
+      - The probe's `setTimeout(0)` and the promise `finish()` returned resolved only at the resume, 12:11:53.435 (`dt=21637`).
+      - A second `- finish:` at 53.437, with no `jobFinished`, is the lab driver's own finish: it is behind a 1 s timer.
+    - **A-T** (D1 (a), sync finish in the timeout callback):
+      - Hidden 12:12:21.072; `freeze` 12:13:21.073.
+      - Delivery 12:13:31.687, callback 31.691.
+      - The SDK's timeout 12:14:31.698; the timeout callback 31.703; its `finish()` 31.703; native `- finish:` and `- jobFinished` 31.706.
+      - Resume 12:14:48.796: the two callbacks' `setTimeout(0)` ran then (`dt=77106`, `dt=17094`), and the driver's two finishes, each only `- finish:`.
+    - **So both preconditions hold on a frozen page, on Capacitor's default bridge:**
+      1. the plugin's `evaluateJavascript` event runs in it, 4-5 ms after the SDK's line, for the fetch and for the timeout;
+      2. a `finish()` called from it reaches native at once, 2-3 ms, through `androidBridge.postMessage`. Only the reply to that call, the promise's resolve, waits for the resume.
+    - **Also logged, not looked into:** ActivityManager froze the WebView's sandboxed renderer (`freezing 14626 com.google.android.webview:sandboxed_process0…`, 12:11:31.257). It unfroze it 0.5 s later, `sync unfroze … for 6`, 5 ms before the delivery, as the job started. By its wording, that is Android's cached-app freezer acting on the renderer process, apart from Blink's page freeze (INFERRED); what `6` means was NOT CHECKED.
+    - **B-T** (released plugin with `useLegacyBridge`, sync finish in the timeout callback):
+      - Hidden 12:15:13.506; `freeze` 12:16:13.505.
+      - Delivery 12:16:24.153 (`Notifying listeners for event fetch`); callback 24.156.
+      - Timeout 12:17:24.155; callback 24.159; `finish()` 24.159; native `- finish:` and `- jobFinished` 24.160.
+      - **`finish()`'s promise resolved 4 ms later, still frozen** (`dt=4`). On the default bridge (A) it resolved only at the resume.
+      - Timers held all the same: at the resume, 12:17:38.285, `dt=74129` and `dt=14127`.
+    - **What B adds, for D1 (b):** with `useLegacyBridge`, the released plugin's events run in a frozen page, `finish()` reaches native, and the reply to a plugin call comes back while the page is still frozen.
+    - **What it means for D1 (a): it delivers the events and `finish()`, not the replies.** On the default bridge, a frozen page gets a plugin call's result only at the resume. MEASURED for `finish()`'s promise. PROVEN in Capacitor 8.5.3 for any plugin's call. `PluginCall.resolve` and `reject` (`PluginCall.java:50-91`) and a listener's event (`Plugin.java:685`) all take `MessageHandler.sendResponseMessage` (`:101-139`). It posts through `javaScriptReplyProxy` unless `useLegacyBridge` is set (`:123-129`); the legacy path is `evaluateJavascript` (`:141-144`).
+      - So an app whose fetch callback awaits a plugin call (Preferences, Filesystem, CapacitorHttp…) still needs `useLegacyBridge` for that await to finish in the background.
+      - The changelog entry says so.
+      - At D1 (a)'s release, the docs change from "required" to "required up to 8.2.0; after that, only if your callbacks await plugin calls".
+    - **B-E** (released plugin with `useLegacyBridge`, sync finish in the fetch callback):
+      - Hidden 12:18:05.973; `freeze` 12:19:05.973.
+      - Delivery 12:19:16.676; callback 16.680; `finish()` 16.681; native `- finish:` and `- jobFinished` 16.681; its promise resolved 16.683 (`dt=3`).
+      - Resume 12:19:38.391: `setTimeout(0)` `dt=21710`; the driver's finish, `- finish:` only.
+    - **Lab1 afterwards:**
+      - Nothing was counted against the quota: `timeout-reg` and `timeout-total` are each still 1 in their window, run 6's at 11:17:27.
+      - The fetch lab's Capacitor app was reinstalled from the triage worktree's FIX APK (sha256 `77687e57…`, as before the runs). The harness's stamp still names it, and its `lastUpdateTime` is now 12:20:13, so the next sweep reinstalls its own build.
+      - The claim and the sweep lock were released at 12:20:17. The lock was taken at 12:10:08 after WO-016's sweep, with a heads-up to its session.
+  - **Not done:**
+    - **`webview-freeze-android`** is not written. The harness has the marks, the per-taskId tallies and the finish and stop counts. It lacks the scenario's two readings: whether the driver's JS got the event while the page was frozen, and the run's length from the delivery to `jobFinished`. Those need new `fetch_pack.py` metrics, with selftests, and the Page Lifecycle logs in the Cordova and Capacitor drivers. Its PASS on the fix also needs a lab native pin built from the native branch and the Capacitor lab app built from the plugin branch.
+    - **Lab2:** none of these probes ran there.
+    - **Where D2 meets WO-016's lab proof:** WO-016's session is adding a step, `restricted-settle-withheld`, to `restricted-settle-android` (uncommitted in `gallant-williamson-a66920`). It withholds the driver's finish and pins `fetchTimeouts` 1 and `jobFinished` 1. On a lab native pin with D2, the SDK finishes that run 5 s after its timeout (the `[BGTask] … not finished` warning, `- finish:`, `- jobFinished`). So its finish and `jobFinished` counts change: re-pin the step with WO-017's lab proof.
+    - **At D1 (a)'s release:** the docs and READMEs change from "set `useLegacyBridge`" to "set it up to 8.2.0; after that, only if your callbacks await plugin calls".
+    - **At D2's release:** the docs' "its task stays open" becomes "the SDK finishes it 5 s after its timeout".
+    - **Cordova, NOT MEASURED:** Cordova sends every plugin result with `evaluateJavascript` (Diagnosis 2), so a frozen Cordova page probably gets other plugins' results too (INFERRED). The docs say nothing about it.
+- 2026-12-15 — **Committed** at Chris's word ("Commit all"), on each repo's `fix/WO-017-android-webview-freeze`. Nothing pushed: until it is, each submodule commit exists only in the `happy-jang-cf90ed` worktree.
+  - capacitor `064489f` (README, the docs) and `4740e61` (D1 (a), with its CHANGELOG entry);
+  - cordova `a03eae0` (README);
+  - native `668cd09` (D2 (a), its tests and its CHANGELOG-Android entry);
+  - fetch-forge: docforge and this work order, then the submodule pointers in a separate commit.
+
+  Status `verify`: `webview-freeze-android` (written, then PASS on Lab1 and Lab2), the docs' publication and the iOS decision remain (Verification).
+- 2026-12-15 — **Pushed** at Chris's word ("Push all four"): each repo's `fix/WO-017-android-webview-freeze`, with `-u`. The remote heads match the commits above: native `668cd09`, capacitor `4740e61`, cordova `a03eae0`, fetch-forge `fad5915`.
+- 2026-12-15 — **`webview-freeze-android` written and swept,** at Chris's word ("Write it here"), on fetch-forge's `fix/WO-017-android-webview-freeze`. PASS on all four bridges on Lab1 and on Lab2; FIX red where this work order says.
+  - **The scenario** (Test plan): one step, `frozen`.
+    - A one-shot (`com.transistorsoft.fetchlab.frozen`, jobId -1567544727, delay 10 minutes) is scheduled with the app on screen.
+    - HOME comes 2 s later, with `forceIdle: false` and no restriction.
+    - 75 s after HOME, 15 s after the freeze, the host runs the job (`job:`, `cmd jobscheduler run -f`).
+    - The window is 190 s from launch. The drivers keep their default knobs.
+    - The pins are this work order's. Flutter, whose Dart timers run, finishes its own run: a control.
+  - **The drivers** (Test plan): on Android, Cordova's and Capacitor's log `app=page lifecycle=<hidden|visible|freeze|resume>`. iOS is unchanged.
+  - **Metrics** (`fetch_pack.py`): `pageLifecycle`, `pageFreezeMs`, `pageAtDelivery`, `driverLatencyMs`, `runMs`, and `graceFinishes` (D2's warning). `labs/README.md` documents them in "A page the WebView froze". `./labkit selftest`: PASS, 272 checks (261 before; `test_webview_freeze` is new); slots PASS; vendor_check PASS.
+  - **Variant `WO-017`:** native `4.1.1-WO-017-668cd09`, published from the detached checkout `labs/checkouts/native-668cd09dc` (`.provenance`: commit `668cd09`, dirty no). D2's warning is in its `BGTask$2.class`, and in no class of FIX's `4.1.1-master-399765c`. Plugins: `worktree`, so Capacitor at `4740e61`.
+  - **Swept, MEASURED** (`./labkit sweep --os android --scenarios webview-freeze-android --timeout 600`). One WO-017 sweep per device. Plugins: React Native `bcdcd15`, Flutter `1d2543f`, Cordova `a03eae0` (`669c963` plus its README).
+    - **WO-017, Lab1 `20261215-134251` and Lab2 `20261215-135612`: PASS on all four.**
+      - The host's run came 75.3-75.5 s after HOME's mark. The SDK's receipt came 0.42-0.48 s after it, 15.6-15.7 s into the freeze.
+      - `pageFreezeMs` 59 998-60 002. The driver had the fetch 2-7 ms after the receipt; on Cordova and Capacitor its page was frozen.
+      - The SDK ended each run 65 015-65 072 ms after its receipt, 5 s after the timeout (`graceFinishes` 1). JobScheduler recorded `app_called_jobFinished`. Flutter's driver finished in 1 012 ms.
+    - **FIX, `20261215-140923`: red where this work order says.** The cells shared both devices. Capacitor was detached at `7075d57` and Cordova at `669c963`, then switched back to the branch.
+      - Capacitor: the SDK received the fetch on a frozen page; the driver never did (`driverLatencyMs` held, `driverEvents` -). The run was still open at the window's end, 112 s after its receipt.
+      - React Native and Cordova: delivered (2-6 ms); the run was open the same way.
+      - Flutter: PASS, as with the fix.
+  - **Reversal: the host runs the job.** The first form left the run to a 77 s delay, so that the one-shot would fall due by itself.
+    - Sweeps `20261215-125540`, `-130147` and `-131812`: seven of nine cells ran 134.75-137.30 s after `scheduleTask`, at or just after their delay alarm's window end (1.75 × 77 s). Lab2's Flutter cell ran at 191.06 s. Lab2's React Native cell had not run in its 236 s (FAIL, `fetchReceived` 0).
+    - That cell's dump: `TIMING_DELAY` still unsatisfied 158.9 s after the delay ended. TimeController reads `Next delay alarm in -3m23s966ms` and `Last delay alarm fired @ +13m1s591ms`.
+    - TimeController keeps one delay alarm for the whole device. It re-arms it only for an earlier delay (`maybeUpdateDelayAlarmLocked`, `if (delayExpiredElapsed < mNextDelayExpiredElapsedMillis)`; AOSP `android16-release`, read 2026-12-15). The alarm is `ELAPSED_REALTIME` with `WINDOW_HEURISTIC` (WO-015's Log).
+    - That alarm was due 45 s before the one-shot's delay, and the previous one fired 9 min 38 s before it was due. Armed then, its window ends about 465 s after `scheduleTask`. NOT CHECKED: which job it was for (the dump lists only the lab app's jobs).
+    - The Test plan's "falls due about 75 s after HOME" now holds through the host's run. Inside the app nothing differs: `onStartJob`, the SDK's receipt, the plugin, the driver.
+    - WO-016's "Observed, not explained" fits this alarm: early started 54.8 and 54.9 s after the mark on Capacitor and Cordova, against 31.4-32.4 s elsewhere. NOT CHECKED on its captures. `restricted-settle-android` leaves its one-shots to their delays, so it depends on the alarm too.
+  - **A pin widened:** `jobStops` also reads configure's periodic job, `999:onStartJob_returned_false=1`, as every capture does. The first Capacitor run (`20261215-125540`) failed on that alone; `./labkit summarize` re-scored it PASS.
+  - **The timeout quota:** no run reached JobScheduler's 10 minutes. With the fix, the SDK ended each run in 65.1 s or less; FIX's open runs ended at the step's force-stop.
+    - Run 6's count on Lab1's Capacitor app ("created", above) is gone. The sweep uninstalls each app after its cells (`sweep.py`, `uninstall`), and after the sweeps neither device lists a fetch lab app in the quota.
+
+  Status stays `verify`: the docs' publication and the iOS decision remain (Verification).

@@ -297,6 +297,14 @@ async function main() {
   // which gets no reply.  Once per page.
   setInterval(() => log('beat n=' + (++beats)), 500);
   log('visibility hidden=' + document.hidden + ' pauseHidden=' + !!PAUSE_HIDDEN);
+  // (WO-017) The page's lifecycle as Chromium runs it: hidden, frozen 60 s later (WebView 143 and later; 5 minutes
+  // before), resumed when the app is opened again.  A frozen page runs no timer, so the beat stops at the freeze; the
+  // plugin's callbacks, which Cordova runs with evaluateJavascript, still run there (webview-freeze-android).  On iOS
+  // the visibility line above is PAUSE_HIDDEN's, and WebKit fires neither freeze nor resume.
+  for (const type of ['freeze', 'resume']) document.addEventListener(type, () => log('page lifecycle=' + type));
+  if (!PAUSE_HIDDEN) {
+    document.addEventListener('visibilitychange', () => log('page lifecycle=' + (document.hidden ? 'hidden' : 'visible')));
+  }
   poll(pollVerdict, 250);
   labTitle = args.scenario || 'lab';
   document.getElementById('head-title').textContent = 'Fetch Cordova Lab: ' + labTitle;

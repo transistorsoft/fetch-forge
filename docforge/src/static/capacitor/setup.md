@@ -31,5 +31,46 @@
 
 ## Android Setup
 
-No additional Android setup is required.
+### `useLegacyBridge`
+
+<!-- (WO-017) Capacitor 8 sends plugin events through addWebMessageListener's postMessage, which a frozen page holds; the legacy bridge sends them with evaluateJavascript. -->
+!!! warning "Required for fetch events in the background"
+    Set `android.useLegacyBridge` to `true` in your Capacitor config. Without it, a fetch or timeout event that comes more than a minute after your app leaves the screen waits until the user opens your app again.
+
+=== "capacitor.config.ts"
+
+    ```typescript
+    import type { CapacitorConfig } from '@capacitor/cli';
+
+    const config: CapacitorConfig = {
+      // ...
+      android: {
+        useLegacyBridge: true,
+      },
+    };
+
+    export default config;
+    ```
+
+=== "capacitor.config.json"
+
+    ```json
+    {
+      "android": {
+        "useLegacyBridge": true
+      }
+    }
+    ```
+
+Then run `npx cap sync android`.
+
+Android's WebView freezes your page a minute after your app leaves the screen (below). Capacitor's default bridge sends plugin events with `addWebMessageListener`, and a frozen page receives none of them until it is shown again. The legacy bridge sends them with `evaluateJavascript`, which reaches a frozen page.
+
+The setting changes the bridge for every plugin in your app. Capacitor describes it as using the legacy `addJavascriptInterface` "instead of the new and more secure `addWebMessageListener`" ([Capacitor configuration](https://capacitorjs.com/docs/config)).
+
+### The page is frozen in the background
+
+This section assumes `useLegacyBridge` is set: without it, neither of your callbacks runs in a frozen page.
+
+{{> android-webview-freeze.md }}
 

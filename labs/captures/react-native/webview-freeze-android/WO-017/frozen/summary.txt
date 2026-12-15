@@ -1,0 +1,27 @@
+   crashes                          0                      expected 0            ok
+   appOpAtLaunch                    allow                  expected allow        ok
+   jobsRegistered                   -1567544727,999        expected -1567544727,999 ok
+   fetchReceived                    1                      expected 1            ok
+   fetchTally                       com.transistorsoft.fetchlab.frozen=1 expected com.transistorsoft.fetchlab.frozen=1 ok
+   pageLifecycle                    -                      expected -            ok
+   pageFreezeMs                     -                      expected -            ok
+   pageAtDelivery                   -                      expected -            ok
+   driverEvents                     fetch=1,timeout=1      expected fetch=1,timeout=1 ok
+   driverLatencyMs                  6                      expected <1000        ok
+   driverFinishes                   -                      expected -            ok
+   fetchTimeouts                    1                      expected 1            ok
+   graceFinishes                    1                      expected 1            ok
+   fetchFinished                    1                      expected 1            ok
+   jobFinished                      1                      expected 1            ok
+   runMs                            65018                  expected <67000       ok
+   jobStops                         -1567544727:app_called_jobFinished=1,999:onStartJob_returned_false=1 expected -1567544727:app_called_jobFinished=1,999:onStartJob_returned_false=1 ok
+   jobStopped                       0                      expected 0            ok
+   duplicateJobs                    0                      expected 0            ok
+   headlessEvents.fetch             0                      expected 0            ok
+   configDropped                    -                      expected -            ok
+   configureOutcome                 ok                     expected ok           ok
+   foreignLines                     0                      expected 0            ok
+   apiAssertions                    ok                     expected ok           ok
+   eventAssertions                  ok                     expected ok           ok
+   actionsDone                      ok                     expected ok           ok
+   => PASS

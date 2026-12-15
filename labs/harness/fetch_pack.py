@@ -1043,7 +1043,8 @@ seam("labkit.METRICS", "extend", "labkit.py:3445-3451 (the registry: no override
      "jobsCancelled, React Native HeadlessTask counts, driverEvents/driverTally/driverFinishes, appProcesses, timing "
      "metrics; (phase 2a) the iOS legacy-fetch, custom-task, registration and request metrics; (WO-007) restartOrder; "
      "(WO-015) configureStatus, appOpAtLaunch, restrictionGate, jobsAtLift, alarmsAtLift, historyBetweenMarks, "
-     "deliveredBeforeLift, deliveredAfterLiftMs; (WO-002) fetchTallyBeforeLift, fetchTallyAfterLift")
+     "deliveredBeforeLift, deliveredAfterLiftMs; (WO-002) fetchTallyBeforeLift, fetchTallyAfterLift; (WO-017) "
+     "graceFinishes (an SDK-line count), pageLifecycle, pageFreezeMs, pageAtDelivery, driverLatencyMs, runMs")
 seam("labkit.IMPLICIT / EARLY_METRICS", "hook", "labkit.py:4548, :4571",
      "adds `configureOutcome: ok` and `foreignLines: 0` to every step that expects anything, both early (whole-log) "
      "metrics, in place")
@@ -1079,6 +1080,9 @@ SDK_COUNTS = {
     "duplicateJobs": ("%- Caught duplicate Job %", "FetchJobService.java:41"),
     "stoppingOnTerminate": ("%- Stopping on terminate%", "BackgroundFetch.java:277"),
     "headlessTaskErrors": ("%Headless task error: %", "BGTask.java:219, BackgroundFetch.java:283"),
+    # (WO-017) The SDK ending a run the app left open FINISH_GRACE_TIME, 5 s, after the timeout it handed the app's
+    # callback (native 668cd09, BGTask.startFinishGrace).  Never at FIX's 399765c, which leaves such a run open.
+    "graceFinishes": ("%[BGTask] % not finished % ms after its timeout: the SDK finishes it.%", "BGTask.java:145"),
 }
 # (WO-002 phase 2a) The same two on iOS (native/background-fetch 5de5242): the legacy fetch, the Simulator's path
 # (BGTaskScheduler is unavailable there), and a finish that found its subscriber (`(n of m)`; "Called without a task"
@@ -1850,11 +1854,113 @@ def _fetch_metrics(m):
         split = lift_tallies(c)
         return "no-lift" if split is None else tally(split[1])
 
+    # ---- (WO-017) a WebView page Android froze in the background ---------------------------------------------------
+
+    page_line = re.compile(re.escape(m.TAG) + r" app=page lifecycle=(\w+)")
+
+    def page_marks(c):
+        """(WO-017) The driver's Page Lifecycle lines in the window, in order, as (stamp, state): `app=page
+        lifecycle=<hidden|visible|freeze|resume>`, from the Cordova and Capacitor drivers' main().  React Native and
+        Flutter have no page, and WebKit fires neither freeze nor resume."""
+        marks = []
+        for l, n in own_window(c):
+            hit = page_line.search(n)
+            if hit:
+                marks.append((c._ts(l), hit.group(1)))
+        return marks
+
+    def pageLifecycle(c):
+        """(WO-017) The page's lifecycle in the window, the driver's `app=page lifecycle=<state>` lines tallied:
+        `freeze=1,hidden=1` for a page that HOME hid and the WebView then froze, never resumed or shown again in the
+        window; '-' for none (React Native, Flutter)."""
+        return tally([state for _, state in page_marks(c)])
+
+    def pageFreezeMs(c):
+        """(WO-017) How long the WebView let the hidden page run: ms from its `lifecycle=hidden` to the first
+        `lifecycle=freeze` after it.  60 s from WebView 143 on, 5 minutes before; MEASURED 59 998-60 004 ms on Lab1's
+        and Lab2's WebView 153 (WO-017's probes; webview-freeze-android).  '-' for no freeze in the window, `no-hidden`
+        for a freeze no hidden line precedes."""
+        hidden = None
+        for t, state in page_marks(c):
+            if state == "hidden":
+                hidden = t
+            elif state == "visible":
+                hidden = None
+            elif state == "freeze":
+                return "no-hidden" if hidden is None or t is None else int(round(t - hidden))
+        return "-"
+
+    def pageAtDelivery(c):
+        """(WO-017) The page's state when the SDK received each fetch (`- Background Fetch event received:`), from the
+        driver's last `app=page lifecycle=` line before it: `frozen` after a freeze, else that line's state (`hidden`,
+        `visible`, `resume`), `visible` with none before it; tallied, `frozen=1`.  '-' when the driver logs no page
+        line in the window (React Native, Flutter) or the SDK received nothing."""
+        marks = [(t, state) for t, state in page_marks(c) if t is not None]
+        if not marks:
+            return "-"
+        states = []
+        for l, n in own_window(c):
+            t = c._ts(l) if SDK_LINE.match(l) and "- Background Fetch event received: " in n else None
+            if t is None:
+                continue
+            before = [state for stamp, state in marks if stamp <= t]
+            state = before[-1] if before else "visible"
+            states.append("frozen" if state == "freeze" else state)
+        return tally(states)
+
+    def driverLatencyMs(c):
+        """(WO-017) The slowest hand-over to the foreground driver: ms from the SDK's `- Background Fetch event
+        received: <t>` to the driver's next `app=event=fetch … taskId=<t>`.  `held` when a receipt's line never came in
+        the window: Capacitor's default bridge holds the plugin's event in a frozen page until the app is opened again
+        (WO-017's Diagnosis).  A receipt handed to a headless task reads `held` too, so a step asserts this only where
+        the app stays in memory; headlessLatencyMs times that hand-over.  '-' for none received."""
+        pending, waits = [], []
+        for l, n in own_window(c):
+            got = re.search(r"- Background Fetch event received: (\S+)", n) if SDK_LINE.match(l) else None
+            if got:
+                pending.append((got.group(1), c._ts(l)))
+            elif m.TAG + " app=event=fetch " in n:
+                hit = next((p for p in pending if p[0] == c.field(n, "taskId")), None)
+                if hit is not None:
+                    pending.remove(hit)
+                    if hit[1] is not None and c._ts(l) is not None:
+                        waits.append(int(round(c._ts(l) - hit[1])))
+        if pending:
+            return "held"
+        return max(waits) if waits else "-"
+
+    def runMs(c):
+        """(WO-017) How long the longest run in the window lasted: ms from the SDK's `- Background Fetch event
+        received:` to its `- jobFinished` (FetchJobService's completion handler, which names no task: each receipt
+        takes the first one after it that an earlier receipt has not taken).  `open` when a receipt has none in the
+        window; '-' for none received.  A run the app does not finish (a frozen page's timers, React Native's paused
+        ones) lasts until the SDK ends it FINISH_GRACE_TIME after its 60 s timeout, about 65 s, from WO-017's D2 on;
+        before, until the app is opened again (10 min 35 s, MEASURED: WO-017's Diagnosis) or the process ends."""
+        receipts, done = [], []
+        for l, n in own_window(c):
+            if not SDK_LINE.match(l):
+                continue
+            if "- Background Fetch event received: " in n:
+                receipts.append(c._ts(l))
+            elif "- jobFinished" in n:
+                done.append(c._ts(l))
+        if not receipts:
+            return "-"
+        longest, free = 0, [t for t in done if t is not None]
+        for t in receipts:
+            nxt = next((f for f in free if t is not None and f >= t), None)
+            if nxt is None:
+                return "open"
+            free.remove(nxt)
+            longest = max(longest, int(round(nxt - t)))
+        return longest
+
     for fn in (fetchTally, jobIds, jobsRegistered, configureOutcome, jobsAtForceStop, bootBroadcasts, foreignLines,
                jobStops, jobsCancelled, rnHeadlessErrors, headlessNoTask, driverEvents, driverTally, driverFinishes,
                appProcesses, fetchTimeoutSkewMs, headlessLatencyMs, lifecycleTally, restartOrder,
                configureStatus, appOpAtLaunch, restrictionGate, jobsAtLift, alarmsAtLift, historyBetweenMarks,
-               deliveredBeforeLift, deliveredAfterLiftMs, fetchTallyBeforeLift, fetchTallyAfterLift):
+               deliveredBeforeLift, deliveredAfterLiftMs, fetchTallyBeforeLift, fetchTallyAfterLift,
+               pageLifecycle, pageFreezeMs, pageAtDelivery, driverLatencyMs, runMs):
         _extend(m.METRICS, fn.__name__, fn)
 
 

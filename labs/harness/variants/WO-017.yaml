@@ -1,0 +1,17 @@
+name: WO-017
+description: FIX with native at WO-017's D2 and Capacitor at its D1 (a) — fix/WO-017-android-webview-freeze (Android only)
+# (WO-017) The variant the fix is proved on: native/background-fetch at the fix commit 668cd09 instead of 399765c, and
+# each bridge's own checkout, as FIX, Capacitor's on fix/WO-017-android-webview-freeze (4740e61, D1 (a): the plugin
+# sends fetch and timeout with evaluateJavascript).  Android only: D2 touches BGTask.java alone, and a sweep runs it
+# with --os android.
+# native: 4.1.1-WO-017-668cd09, published by labs/harness/publish_native_fetch.sh from a detached worktree of
+#   native/background-fetch at 668cd09 (labs/m2/.provenance: dirty no), as WO-016's was.  668cd09 sits on native master
+#   ab954a5, WO-016's merge, so beside D2 this label carries WO-015's and WO-016's fixes.  fetch_pack._native_android
+#   rebuilds it from native_source.android when labs/m2 lacks it and the commit is reachable: 668cd09 is on origin
+#   (fix/WO-017-android-webview-freeze, pushed 2026-12-15).
+# plugin: `worktree`, as FIX: each bridge's own checkout, its commit and dirty flag in run.json's plugin_source.
+#   Capacitor's must carry 4740e61: without D1 (a), webview-freeze-android's Capacitor row reads FIX's held event.
+native: 4.1.1-WO-017-668cd09
+native_source:
+  android: 668cd09dcded20095566953d29869150bfeb9dd8
+plugin: worktree

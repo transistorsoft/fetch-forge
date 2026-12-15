@@ -1,0 +1,113 @@
+name: webview-freeze-android
+description: >
+  (WO-017, capacitor-background-fetch#28, #32) A fetch that comes after Android's WebView has frozen the app's hidden
+  page, and how long its run then lasts.  From WebView 143 Blink freezes a hidden page 60 s after it is hidden (5 min
+  before; DelayForBackgroundTabFreezingMills).  A frozen page runs no timer and gets no network response and no
+  postMessage until it is shown again: Capacitor's default bridge answers the plugin's listeners with postMessage, so the
+  plugin's events wait for the user to open the app.  Code that native runs with evaluateJavascript still runs there,
+  and a call from it to native goes through (WO-017's probes, Lab1, 2026-12-15).  The SDK never ended a run itself, so
+  a run nobody finished kept JobScheduler's wake lock until the app was opened again (10 min 35 s, MEASURED: WO-017's
+  Diagnosis), and one of 10 minutes or more counts against the app's JobScheduler timeout quota.
+
+  THE STEP: one one-shot task (scheduleTask, delay 10 min), scheduled while the app is on screen; HOME 2 s later, with
+  `forceIdle: false` and no restriction (appOpAtLaunch allow); and 75 s after HOME, 15 s after the freeze, the host
+  runs the task's job (`job:`, `cmd jobscheduler run -f`).  The 10-minute delay keeps JobScheduler from running it as
+  well.  The window holds the run, which starts about 78 s after launch, and 112 s more.  The drivers keep their
+  default knobs: a fetch finished behind a 1000 ms setTimeout, a timeout behind setTimeout(0).  A frozen page runs
+  neither and React Native pauses its timers in the background, so on those three bridges only the SDK can end the run;
+  Flutter's Dart timers run, and it finishes in about a second, a control.  Making the drivers finish synchronously
+  would hide the defect (WO-017, "Not an acceptable shortcut").
+
+  WHY THE HOST RUNS THE JOB: JobScheduler's own delay is not a clock.  TimeController keeps one delay alarm for the
+  whole device, armed for the earliest delay of any app's job and re-armed only for an earlier one
+  (maybeUpdateDelayAlarmLocked), and it is not exact: ELAPSED_REALTIME with WINDOW_HEURISTIC, a window 75% as long as
+  the time from arming to the delay (android16-release; WO-015 Log).  A one-shot whose delay ends after an armed alarm's
+  runs when that alarm comes.  This scenario's first form left the run to a 77 s delay (sweeps 20261215-125540,
+  -130147 and -131812): seven of nine cells ran 134.75-137.30 s after scheduleTask, at or just after their own alarm's
+  window end (134.75 s), and Lab2's Flutter cell at 191.06 s.  Lab2's React Native cell had not run 236 s after it, at
+  the window's end: the dump reads the device's delay alarm 204 s overdue, due 45 s before the one-shot's delay, and
+  the previous one fired 9 min 38 s before it was due; armed then, its window ends about 465 s after scheduleTask.
+
+  WHAT IT READS: the page's own Page Lifecycle lines (Cordova's and Capacitor's drivers log `app=page lifecycle=`
+  hidden, freeze, resume and visible): pageLifecycle, and pageFreezeMs, hidden to freeze.  pageAtDelivery is the page's
+  state at the SDK's receipt.  driverLatencyMs is the receipt to the driver's `app=event=fetch`, `held` when that never
+  came.  runMs is the receipt to the SDK's `- jobFinished`, `open` at the window's end.  graceFinishes counts WO-017's
+  D2 warning (the SDK ends a run left open 5 s after its timeout), and jobStops JobScheduler's own record of how the
+  run ended.
+
+  THE PINS are WO-017's (variant WO-017: native 668cd09, Capacitor at fix/WO-017-android-webview-freeze 4740e61):
+  every bridge delivers to its driver while hidden, and every run ends within 60 s plus the 5 s grace.  MEASURED, PASS
+  on all four on Lab1 and on Lab2 (sweeps 20261215-134251 and -135612): the host's run 75.3-75.5 s after HOME's mark,
+  the SDK's receipt 0.42-0.48 s later and 15.6-15.7 s into the freeze; pageFreezeMs 59 998-60 002; driverLatencyMs 2-7;
+  runMs 65 015-65 072, Flutter's 1 012.  MEASURED at FIX (native 399765c, Capacitor at master 7075d57, Cordova at
+  669c963; sweep 20261215-140923), red where WO-017 says: on Capacitor the event never reached the driver
+  (driverLatencyMs held, driverEvents -), and on React Native, Cordova and Capacitor the run was still open when the
+  window ended (runMs open; graceFinishes, fetchFinished and jobFinished 0).  Flutter read the same on both.
+
+  A run left open ends at the step's own force-stop, about 2 minutes after its delivery, so no run here reaches
+  JobScheduler's 10 minutes, and the scenario adds nothing to the timeout quota: jobStops is JobScheduler's word that
+  the run ended with jobFinished, not a timeout.  The step lasts about 3 minutes 15 s.  Not in the SUITE.
+platforms: [react-native, capacitor, flutter, cordova]
+not_applicable:
+  ios: "2026-12-15 — Blink's freezing of a hidden page is Android's WebView; WKWebView in a background launch is
+    WO-017's open iOS question, not this scenario's."
+measure_from: launch
+steps:
+  - name: frozen
+    settle: 10
+    # 190 s from launch: the forced run about 78 s after launch, its 60 s timeout and the 5 s grace end the run about
+    # 143 s after launch at the fix; at FIX the open run is read 112 s after its delivery.
+    after: 180
+    hooks:
+      - api: scheduleTask
+        args: {taskId: com.transistorsoft.fetchlab.frozen, delay: 600000, periodic: false}
+        outcome: resolved
+    events:
+      - subscribe: configure
+        args: {minimumFetchInterval: 15, stopOnTerminate: true, enableHeadless: false, startOnBoot: false}
+        min: 1
+        returns: {$: {type: string, equals: com.transistorsoft.fetchlab.frozen}}
+    actions:
+      - {after: {api: "scheduleTask#0"}, delay_s: 2, background: true, forceIdle: false}
+      # 75 s after HOME's mark: the page froze 60 s after it was hidden, which came 0.3 s after the mark.
+      - {after: {point: host}, delay_s: 75, job: com.transistorsoft.fetchlab.frozen}
+    expect:
+      crashes: 0
+      appOpAtLaunch: allow
+      jobsRegistered: "-1567544727,999"
+      fetchReceived: 1
+      fetchTally: "com.transistorsoft.fetchlab.frozen=1"
+      # The page: hidden by HOME, frozen 60 s later, never resumed or shown in the window; the fetch came to it frozen.
+      pageLifecycle: "freeze=1,hidden=1"
+      pageFreezeMs: "<62000"
+      pageAtDelivery: "frozen=1"
+      # D1 (a): the plugin's fetch and timeout reach the frozen page's driver (evaluateJavascript).
+      driverEvents: "fetch=1,timeout=1"
+      driverLatencyMs: "<1000"
+      # The driver's timer-bound finishes never run while the page is frozen.
+      driverFinishes: "-"
+      fetchTimeouts: 1
+      # D2: the SDK ends the run 5 s after the timeout it handed the driver.
+      graceFinishes: 1
+      fetchFinished: 1
+      jobFinished: 1
+      runMs: "<67000"
+      # JobScheduler's record: the one-shot ended by jobFinished, not by its own timeout.  999's row is configure's
+      # periodic job, run at once and ignored by the SDK (FetchJobService.java:26-31), as in every capture.
+      jobStops: "-1567544727:app_called_jobFinished=1,999:onStartJob_returned_false=1"
+      jobStopped: 0
+      duplicateJobs: 0
+      headlessEvents.fetch: 0
+    platform_expect:
+      # No page; its timers are paused in the background, so only the SDK ends the run, as on a frozen page.
+      react-native: {pageLifecycle: "-", pageFreezeMs: "-", pageAtDelivery: "-"}
+      # No page, and Dart's timers run: the driver finishes the run about 1 s after its delivery, before any timeout.
+      flutter:
+        pageLifecycle: "-"
+        pageFreezeMs: "-"
+        pageAtDelivery: "-"
+        driverEvents: "fetch=1"
+        driverFinishes: "fetch:ok=1"
+        fetchTimeouts: 0
+        graceFinishes: 0
+        runMs: "<5000"
