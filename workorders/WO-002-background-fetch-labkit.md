@@ -1442,3 +1442,97 @@ Use `fetch-forge/labs/` with a root `./labkit`, so bg-forge's commands and READM
       - the Adb seam and the `_validate_hooks` docstring.
     - The PREDICTED rows were labelled until swept, then replaced by the sweeps' readings.
   - **Not changed (pre-existing):** `fetch_pack.py:445` and WO-015:219 cite `AppStateTrackerImpl.java:1169-1173` for the active-uid exemption, where `restricted-android.yaml` and this scenario cite `:1171-1173`.
+- 2026-12-15 — **What stops a WebView's JS about a minute after HOME: Blink freezes the hidden page (MEASURED). Since Chromium 143 it does so after 1 minute; before, after 5.** This is the follow-up the entry above offers. The #583 session asked for it with four questions, (a) to (d) below. On fetch-forge's `claude/practical-tereshkova-23ffcd`, fast-forwarded to `a1537b6`. No harness, scenario or app file changed.
+  - **How it was measured:** six manual runs on Lab1 (`emulator-5580`, Android 16, WebView `com.google.android.webview` 153.0.8010.36), each under Lab1's claim and the sweep lock. No labkit run was involved.
+    - **The apps:** the FIX APKs that sweep `20261215-102127` installed. They were built at 10:05 in the #583 worktree: native `4.1.1-master-399765c`, Cordova `99b85eb` (cordova-android 15.0.0), Capacitor `6396f9d` (Capacitor 8.5.3). Lab1 had lost both apps since the sweep, so the same files were reinstalled there. The harness's install stamps were not touched.
+    - **No background restriction:** `RUN_ANY_IN_BACKGROUND allow` on every run.
+    - **A probe**, injected through the WebView's DevTools socket 6 s after launch (the lab apps are debug builds). It logs the Page Lifecycle `freeze` and `resume` events and `visibilitychange`, through the driver's `log`. It also adds a subscriber whose callback logs itself and then, each with its delay: a microtask, `setTimeout` 0 and 1000, a `MessageChannel` message, and a `fetch()` of the app's own page.
+    - **Each run:** HOME, then a forced job (`cmd jobscheduler run -f <pkg> 999`) at a chosen time. `dumpsys activity processes` was read every 1.5-5 s. `am make-uid-idle` was used only in run 2.
+    - **Raw logs and probe scripts:** outside the repo, at `~/Library/Application Support/Claude/side-session-notes/local_f7b10d10-2902-4b4f-be17-480300342955/wo002-webview-freeze/` (its `README.md` lists the runs). They are not durable, so the lines this entry rests on are given here.
+  - **(a) What stops the timers: Blink freezes the page. MEASURED, and PROVEN in Chromium's source.**
+    - **MEASURED:** in every run, the page got `freeze` 60.001-60.002 s after its `visibilitychange` to hidden. It got `resume` when it was shown again.
+
+      | Run | Hidden | `freeze` |
+      |---|---|---|
+      | 1 | 10:47:05.138 | 10:48:05.140 |
+      | 2 | 10:51:33.637 | 10:52:33.638 |
+      | 3 | 10:53:27.288 | 10:54:27.289 |
+      | 5 | 10:58:37.270 | 10:59:37.271 |
+      | 6 | 11:05:47.038 | 11:06:47.039 |
+
+    - **PROVEN, in Chromium `153.0.8010.36`:**
+      - **When it freezes.** `PageSchedulerImpl::UpdateFrozenState` freezes a backgrounded page at `max(page_visibility_changed_time_, audio_state_changed_time_) + delay_for_background_tab_freezing_`, when `kStopInBackground` is on (`third_party/blink/renderer/platform/scheduler/main_thread/page_scheduler_impl.cc:827-881`, `:850-859`).
+      - **Backgrounded** means hidden and not playing audio (`:807-814`).
+      - **The delay is 1 minute** (`:55-56`). It is a field-trial parameter of `kStopInBackground` (`:127-131`).
+      - **The gate.** `kStopInBackground` is on by default on Android, apart from Cast and desktop Android (`third_party/blink/common/features.cc:2212-2222`).
+      - **WebView changes neither.** `android_webview/browser/aw_field_trials.cc`, `android_webview/lib/aw_main_delegate.cc` and `aw_features.cc` do not mention it. WebView reads its flags file only on a debuggable build (`CommandLineUtil.java:21`, `:28`), so these `user` emulators cannot change it either.
+      - **What a frozen page holds.** It disables every task queue that can be frozen (`third_party/blink/renderer/platform/scheduler/main_thread/frame_scheduler_impl.cc:981-995`; the comment there still says 5 minutes). That includes:
+        - JS timers (`:494-505`, throttleable);
+        - `postMessage` (`:567-581`, pausable);
+        - networking (`:509-510`, loading).
+
+        All of these are `SetCanBeFrozen(true)` (`:1501-1537`).
+    - **The beat's step from 500 ms to 1 s after HOME** is Blink limiting a hidden page's timers to one wake-up a second: `kDefaultThrottledWakeUpInterval` (`page_scheduler_impl.h:51-52`, used at `page_scheduler_impl.cc:666`, `:759-775`). PROVEN. Intensive wake-up throttling allows one wake-up a minute (`page_scheduler_impl.h:55-56`), and its grace for a loaded page is also 60 s (`third_party/blink/renderer/platform/scheduler/common/features.h:40-41`). It is not the cause: it would let a timer run once a minute, and it does not hold `MessageChannel` or `fetch()`. Both of those stopped too.
+    - **The minute is new: PROVEN in Chromium's history.**
+      - Chromium `fffc79a` (2025-10-06, "Enable FasterBackgroundFreezing by default", crrev.com/c/7013707) cut the delay from 5 minutes to 1. It followed a 50 % field trial on Android Stable, which set `DelayForBackgroundTabFreezingMills` to 60000.
+      - Bisected over branch-point tags: `143.0.7457.0` reads 5 minutes and `143.0.7458.0` reads 1. `130.0.6723.0` and `140.0.7339.0` read 5 minutes behind the same gate.
+      - So WebView 143 and later freeze after 1 minute, and older WebViews after 5. The older behaviour is INFERRED from source: no older WebView was run. Whether WebView was in the field trial is NOT CHECKED.
+    - **Not the OS: MEASURED.** From the process states:
+      - **Runs 1 and 3:** the app stayed `prev` (adj 700), with its uid active, to about 58 s after HOME. By about 61 s it was `cch` (adj 900, previous-expired), with its uid idle (`bg:+1m1s`). The freeze, at 60.0 s after the page was hidden, came before both.
+      - **Run 2:** `am make-uid-idle` 3 s after HOME and a job from 6 s held the process at `TRNB` (adj 250, service), with its uid idle, for the whole minute. Its page still froze 60.001 s after it was hidden.
+      - **Android's cached-app freezer is a separate thing** (run 4, under (c)).
+  - **(b) The background restriction is not needed: MEASURED.** Runs 1, 3, 5 and 6 had neither a restriction nor a forced idle. Their pages froze 60.0 s after they were hidden, as in `restricted-settle-android`.
+  - **(c) Capacitor's missed delivery is the same freeze, and the event waits for the resume: MEASURED.**
+    - **Run 3 (Capacitor):** the job ran 68 s after HOME, 7 s into the freeze.
+      - The SDK delivered at 10:54:34.313, and the plugin logged `Notifying listeners for event fetch`. The JS logged nothing.
+      - The SDK's timeout, at 10:55:34.321, went the same way.
+      - The app was brought back at 10:55:48.697. At 48.746 came `visibilitychange` and `resume`, then the fetch event at 48.747, 74.4 s after the SDK's delivery, and the timeout at 48.748.
+      - The probe's timers then ran, and the driver's finish sent `jobFinished` at 48.754.
+    - **So the event is delayed, not lost, while the process lives.** A process that Android kills while its page is frozen would lose it (INFERRED).
+    - **The two bridges reach JS by different paths:**
+      - **Cordova** sends each plugin result with `WebView.evaluateJavascript` (`NativeToJsMessageQueue.java:364-380`; `cordova.js:953` selects `EVAL_BRIDGE`). The plugin sends fetch and timeout as kept callbacks (`CDVBackgroundFetch.java:67-75`). In a frozen page its JS ran: the event, the callback and their microtasks, 1-4 ms after the SDK's line (runs 1, 2 and 5).
+      - **Capacitor** sends them with the WebMessageListener's `JavaScriptReplyProxy.postMessage` (`MessageHandler.java:125-126`). The plugin sends fetch and timeout with `notifyListeners` (`BackgroundFetchPlugin.java:79`, `:85`). With `android.useLegacyBridge` set, Capacitor uses `evaluateJavascript` instead (`MessageHandler.java:123-124`, `:141-144`). The lab app does not set it.
+      - **Why one path runs in a frozen page and the other waits: NOT CHECKED.** The source read for this entry does not settle it.
+        - `evaluateJavascript` reaches the renderer as `LocalFrame.JavaScriptExecuteRequest` (`content/browser/renderer_host/render_frame_host_impl.cc:3890-3899`, `third_party/blink/renderer/core/frame/local_frame_mojo_handler.cc:854-880`). Its receiver is bound to `kInternalDefault` (`:459-468`), whose queue is deferrable and can be frozen (`frame_scheduler_impl.cc:547-558`, `:1516`).
+        - The reply proxy's message arrives as `JsBinding::OnPostMessage` (`components/js_injection/renderer/js_binding.cc:144`).
+    - **The cached-app freezer alone does not hold delivery: MEASURED (run 4, Capacitor).**
+      - Settings was opened 9 s after HOME, and HOME pressed again at 12 s. Android froze the app at 10:57:09.404, 23 s after HOME and before the page's minute.
+      - The job at 38 s unfroze it (`sync unfroze`, 10:57:24.348). The SDK delivered at 24.380, and the JS got the event at 24.382.
+      - Everything ran: `setTimeout(0)` after 1 ms, the `MessageChannel` message, `fetch()` after 3 ms, and `setTimeout(1000)` after 1070 ms.
+      - Its finish sent `jobFinished` at 25.454, and Android froze the app again at 10:57:35.466.
+  - **(d) What a fetch callback gets in a frozen page: MEASURED.**
+    - **Cordova:**
+      - **What runs:** the callback, the code it runs synchronously, and microtasks.
+      - **What waits** until the page is visible again: `setTimeout`, `MessageChannel` and a `fetch()`'s response. In run 1, the `setTimeout(0)` ran 74 067 ms late, at the resume.
+      - **A call from JS to native works.** In run 5, onTimeout called `BackgroundFetch.finish(taskId)` synchronously. The SDK logged `- jobFinished` 5 ms after its own timeout line, and the call's success callback ran.
+      - So a callback that awaits a `fetch()` or a timer before `finish()` does not end its run while the app stays in the background.
+    - **Capacitor:** nothing reaches its JS until the app is visible again (run 3).
+    - **The SDK's own 60 s timer fires on time in a frozen app,** 60.004-60.008 s after the delivery (runs 1, 2, 3, 5 and 6). Outside headless mode, `BGTask.onTimeout` only hands the timeout to the bridge (`BGTask.java:207-211`). It never finishes the run.
+      - **Cordova's JS gets it.** A synchronous finish ends the run (run 5). The driver finishes behind `setTimeout(0)`, and that waited for the resume (runs 1 and 2). Every bridge's default onTimeout finishes at once (WO-016), so a Cordova app on the default ends its run here (INFERRED from run 5).
+      - **Capacitor's JS does not get it** (runs 3 and 6), so nothing finishes the run.
+    - **How long a run that nobody finishes lasts (run 6, Capacitor, default knobs):** MEASURED. The job ran 5 s into the freeze (delivered at 11:06:52.022).
+      - Neither the fetch nor the SDK's timeout (11:07:52.029) reached the JS.
+      - At 10 min, JobScheduler logged `Letting … FetchJobService continue to run past min execution time` (11:16:52.123; `JobServiceContext.java:1454-1500`, AOSP `android16-release`).
+      - The run ended only when the app was brought back. The held fetch and timeout reached the JS at 11:17:27.236, 10 min 35 s after the delivery, and the driver's finish sent `jobFinished` at 27.238.
+      - The driver's second finish, 1 s later, logged `- finish:` with no `jobFinished`: a no-op.
+      - **JobScheduler counted the run as a timeout, although the app finished it.** At the finish, `timeout-reg` and `timeout-total` went from 0 to 1 in their 24 h windows (`dumpsys jobscheduler` at 11:17:06 and 11:17:42).
+      - **PROVEN in AOSP `android16-release`:** a completed job that ran for at least `RUNTIME_MIN_GUARANTEE_MS` (10 min) counts as timed out (`JobSchedulerService.java:3238-3262`, called from `onJobCompletedLocked` at `:3298`).
+        - Past 3 `timeout-reg` in 24 h, the app's regular jobs get at most 10 min instead of 30 (`:4239-4266`).
+        - Past 10 `timeout-total`, JobScheduler asks App Standby to restrict the app, with reason `REASON_SUB_FORCED_SYSTEM_FLAG_BUGGY` (`:3260-3263`). This device's limits are 3 and 10 per 24 h (`dumpsys jobscheduler`).
+        - INFERRED: a Capacitor app left in the background, with a periodic fetch and its page frozen, can reach 10 such runs within a day and then be restricted by the system. NOT MEASURED. What App Standby does with that reason was NOT CHECKED.
+    - **While a run is open, JobScheduler holds a partial wake lock for it, charged to the app's uid.** In run 6, `*job*r/<pkg>/…FetchJobService` was held at 5 s, 1 min 6 s, 5 min 35 s and 10 min 15 s, and was gone after the finish (`dumpsys power`). The process stays `TRNB` (adj 250, service), out of the cached-app freezer (runs 1, 2, 5 and 6). The device's limits: `runtime_min_guarantee_ms=600000` and `runtime_free_quota_max_limit_ms=1800000` (`dumpsys jobscheduler`).
+    - **At the resume, the held work runs in order:** Capacitor's events, the timers, the `MessageChannel` messages, the network responses and the finishes (runs 1, 2, 3 and 6).
+  - **Field reports match: INFERRED.** None of these was measured.
+    - **Cordova:**
+      - `cordova-plugin-background-fetch#101` (2018-09): after about 5 minutes in the background the event still came, but its async code no longer ran.
+      - `#142` (2020-12): an awaited `fetch()` stayed pending.
+    - **Capacitor:**
+      - `capacitor-background-fetch#10` (2022-04): an API call stayed pending until the task timed out.
+      - `#28` (2024-09): the reporter confirmed that `android.useLegacyBridge: true` made the events arrive.
+      - `#32` (2025-02, "After 5 minutes Event Listener … no longer responds"): it was answered with the same setting.
+    - So the freeze has been there at 5 minutes for years, and Chromium 143 brought it to 1. A periodic fetch (15 minutes at least) in an app left in the background already met a frozen page. The change also catches work that falls due between 1 and 5 minutes after HOME (INFERRED).
+  - **Other bridges:**
+    - **React Native and Flutter are not affected,** because they run no WebView. Flutter's Dart timers ran through the step (the entry above). React Native's timers stop for their own reason (2026-12-14).
+    - **iOS: NOT CHECKED.** WKWebView in a background launch was not looked at.
+  - **The draft work order:** **WO-017** (`workorders/WO-017-android-webview-freeze.md`, draft). It has two decisions: D1, Capacitor's delivery path; D2, the SDK ending a run that nobody else ends. It also has a docs change.
+  - **No lab scenario was added.** `restricted-settle-android` already pins the symptom in its Cordova and Capacitor rows. A scenario that reads the freeze itself would need the probe's listeners in the drivers, and that driver change was not made.
