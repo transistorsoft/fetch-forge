@@ -479,6 +479,40 @@ This is the transition hazard. Picture an app that combines a fetch plugin on Sw
     fetch.transistorsoft.com's setup pages need them. The rest of Phase 3 (`Package.swift` template comment, `forge`
     `link-ios`) is untouched.
 
+- 2026-12-15 — **React Native's Expo config plugin adds the specs repo for TSBackgroundFetch** (Chris: "Yes, port it",
+  after bg-forge WO-217's decision 3, `react-native-background-geolocation` `7def6cc`, merged).
+  - **Change**, `react-native/background-fetch` branch `fix/WO-001-expo-specs-source` from `bcdcd15`, commit `26116eb`,
+    unmerged:
+    - `expo/plugin/src/index.ts`, until now a no-op stub, adds `{ "name": "TSBackgroundFetch", "source":
+      "https://github.com/transistorsoft/Specs.git" }` to `apple.extraPods` in `ios/Podfile.properties.json`. It is
+      skipped when the app has a TSBackgroundFetch entry of its own.
+    - It runs as a finalized mod, for the reason WO-217 recorded: expo-build-properties replaces the whole key, so an
+      entry written through `withPodfileProperties` was lost when that plugin was listed before this one with an
+      `extraPods` list of the app's own.
+    - With no `withFinalizedMod` (`@expo/config-plugins` before 7.8.4) it does nothing. Expo SDK 50 reads
+      `extraPods` from the app config, not the file, so its apps add the entry themselves.
+    - A `## Unreleased` CHANGELOG entry. `@types/node` `^18.11.5` joins devDependencies, for `fs` and `path`, as in
+      the geolocation plugin.
+  - **RELEASE GATE: the specs repo must hold a TSBackgroundFetch before this ships.** A per-pod `:source` takes that
+    pod from that repo alone. GitHub's `Specs` (`b000cc9`) has none, and an SDK 54 app with this entry failed
+    `pod install`: "Unable to find a specification for `TSBackgroundFetch`" (PROVEN 2026-12-15). Either backfill 4.2.1
+    (`pod repo push transistorsoft` of its podspec, rehearsed in the entry above), or push the next TSBackgroundFetch
+    release first. This plugin's podspec asks `~> 4.2`, so either one satisfies it.
+  - **Tests**, all with the packed plugin (`npm pack`) in copies of an Expo SDK 54 app (expo 54.0.38):
+    - `npm run build:expo` exit 0 (TypeScript 4.9.5, `@types/node` 18.19.130); `scripts/preflight.sh` passed (version,
+      build, tarball, a consumer compiling against it). The package has no unit tests.
+    - prebuild with expo-build-properties and an `extraPods` list of its own listed BEFORE this plugin: both entries
+      kept.
+    - The `pod install` runs used a `CP_HOME_DIR` whose `transistorsoft` repo has GitHub's URL as `origin` but this
+      entry's local `[Add] TSBackgroundFetch (4.2.1)` commit (`3b24c61`), so the plugin's real URL was tested without
+      a push.
+    - This plugin alone: `pod install` exit 0, TSBackgroundFetch 4.2.1 from the specs repo.
+    - With `react-native-background-geolocation` (its `7def6cc` plugin) too: both entries written; `pod install` exit
+      0, TSBackgroundFetch 4.2.1 and TSLocationManager 4.10.0 both from the specs repo.
+    - Not run: a Simulator build, SDK 58, SDK 50, a device.
+  - **Still to do:** the release gate above; fetch.transistorsoft.com's Expo setup then needs no `extraPods` entry
+    for SDK 51 and later.
+
 ## Appendix A: React Native `ios/Package.swift` (PROVEN in experiment A on RN 0.88.1)
 
 The React Native paths are relative to the autolinking symlink `<app>/ios/build/generated/autolinking/libs/RNBackgroundFetch`, not to the file's real location; react-native-safe-area-context 5.11.1 uses the same pattern. The package name and product name must equal the SwiftName (`swiftpmConfig.name`). React Native's remote SwiftPM mode (`RN_SPM_REMOTE_URL`) is expected to break these paths: **NOT TESTED**.
