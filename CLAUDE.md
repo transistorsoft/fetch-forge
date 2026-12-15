@@ -75,11 +75,11 @@ imports types from `@transistorsoft/background-fetch-types` and calls `cordova/e
 ./forge build cordova          # tsc → www/index.js
 ./forge build all              # everything
 
-# Publish — Native iOS. Interactive, and it pushes to CocoaPods Trunk by default:
+# Publish — Native iOS. Interactive, and it pushes to the CocoaPods specs repo by default:
 # read "Native iOS build + publish" below before running it.
 ./forge publish native ios --version X.Y.Z --dry-run       # preview: builds, no commits/tags/uploads
-./forge publish native ios --version X.Y.Z                 # publish, INCLUDING the Trunk push
-./forge publish native ios --version X.Y.Z --no-cocoapods  # publish, skip Trunk (push by hand)
+./forge publish native ios --version X.Y.Z                 # publish, INCLUDING the specs repo push
+./forge publish native ios --version X.Y.Z --no-cocoapods  # publish, skip the specs repo (push by hand)
 
 # Publish — Native Android
 ./forge publish native android --bump patch          # bump, changelog, test, publish
@@ -135,19 +135,22 @@ Scripts live at `native/background-fetch/scripts/`:
 - **`publish-ios.sh`** — Full publish pipeline: version bump, changelog generation
   (opens `$EDITOR`), build, zip, GitHub Release + asset upload, Package.swift +
   podspec update, tag, push, post-upload checksum verification, SwiftPM tag, and
-  last, the CocoaPods Trunk push (on by default).
+  last, the push to the CocoaPods specs repo (on by default).
   Flags: `--version`, `--bump`, `--no-cocoapods`, `--push-cocoapods`, `--create-branch`,
   `--create-pr`, `--auto-merge`, `--dry-run`, `--yes`, `--retag`, `--no-build`
-  - **It pushes to CocoaPods Trunk by default** (`PUSH_COCOAPODS=1`). Only `--no-cocoapods`
-    turns that off; `--push-cocoapods` changes nothing. A Trunk push is permanent. Unless
-    `--no-cocoapods` is passed, the script also stops at startup if `pod trunk me` shows no
-    session for the publishing account.
-  - **To skip Trunk,** pass `--no-cocoapods`, then push the podspec by hand from the tagged
-    release commit (`pod trunk push TSBackgroundFetch.podspec --skip-import-validation
-    --allow-warnings`), following the Trunk retry rules in WO-001's 2026-11-07 Log entry.
-    Never re-run the script to retry Trunk (WO-001, "Not an acceptable shortcut"). Trunk is
-    read-only from 2026-12-02: from then until WO-001 Phase 3 flips the default, always pass
-    `--no-cocoapods`.
+  - **It pushes to the CocoaPods specs repo by default** (`PUSH_COCOAPODS=1`):
+    `https://github.com/transistorsoft/Specs.git`, Transistor Software's own, which also serves
+    TSLocationManager. Trunk has been read-only since 2026-12-02. Only `--no-cocoapods` turns the
+    push off; `--push-cocoapods` changes nothing. A push is public at once, and `--no-overwrite`
+    refuses to replace a published version.
+  - **Once per machine:** `pod repo add transistorsoft https://github.com/transistorsoft/Specs.git`.
+    Unless `--no-cocoapods` is passed, the script stops at startup if the repo isn't added under
+    that HTTPS URL, or if `git push --dry-run` to it fails (GitHub credentials).
+    `SPECS_REPO_NAME` / `SPECS_REPO_URL` override the defaults (for a test against a local copy).
+  - **To skip it,** pass `--no-cocoapods`, then push the podspec by hand from the tagged release
+    commit (`pod repo push transistorsoft TSBackgroundFetch.podspec --skip-import-validation
+    --allow-warnings --no-overwrite`). Never re-run the script to retry a push (WO-001, "Not an
+    acceptable shortcut").
   - **Pass `--version X.Y.Z`** (or `--bump`, which reads the latest tag with `git ls-remote`
     and stops if that fails). With neither, the script stops: there is no default, because
     `versioning/TSBackgroundFetch.properties` normally holds the version already released.
