@@ -1385,3 +1385,60 @@ Use `fetch-forge/labs/` with a root `./labkit`, so bg-forge's commands and READM
   - **Measured:**
     - React Native, Lab1: WO-015's Log (2026-12-14, "Calibrated").
     - On Android, React Native's JS timers stop while its app is in the background, so the driver's `finish()` (a `setTimeout`) does not run there within the window: any backgrounded Android step. Not on iOS, where the same `finish()` ran in `ios-fetch-sim`'s backgrounded step (FIX, FIX-SPM, WO-004 and WO-004-SPM: fetchFinished 1).
+- 2026-12-15 — **`restricted-settle-android`: a restricted app's first minute in the background** (the step WO-015:596 offers; Chris: "Lab step for a restricted app's first minute"). On fetch-forge's `claude/triage-issue-583-bed664` at `82367f7`, uncommitted. Android holds a restricted app's jobs and alarms only while its uid is not active, and a backgrounded uid idles 60 s after it went background. `restricted-android`'s `background: true` idles it at once, so none of its steps sees that minute.
+  - **A scenario of its own, not a ninth step in `restricted-android`.** Its step needs the uid left to idle on its own and runs about 160 s, three times theirs. It asserts no status, so it reads the same at the current pins and after 4.1.2, while `restricted-android` reads red until that release. React Native needs rows of its own. Not in `SUITE`.
+  - **The step.** Two one-shot tasks are scheduled together while the app is on screen. HOME comes 2 s later, with `forceIdle: false`.
+    - Early (20 s) comes due while the uid is still active, and runs although the app is restricted.
+    - Late (75 s) is never runnable before the uid idles, and is held until the lift, 133 s after the `background` mark.
+  - **`fetch_pack.py`** (no vendored file edited; vendor_check PASS):
+    - **`forceIdle: false`** beside `background: true`. `Adb.to_background(force_idle=False)` presses HOME and reads the uid back background and not idle, with no `am make-uid-idle`. A uid that already reads idle refuses the step. `Simctl.to_background` refuses the option.
+    - **`_background_ok`**, the action's validate. `forceIdle` may only be false, and it budgets `BACKGROUND_S` to the action's own span. The `_validate_hooks` wrap refuses it in a scenario that does not excuse ios.
+    - **Two metrics:** `fetchTallyBeforeLift` and `fetchTallyAfterLift`. They read the SDK's delivery lines by taskId, split at the lift's mark: before is earlier than `lift-begin`, as for `deliveredBeforeLift`; after is at or after it, as for `deliveredAfterLiftMs`. Without the mark, both read `no-lift`.
+    - Seams for each, in `./labkit pack`.
+  - **The window is the whole chain, to the second:** 12 + 2 + 5 + 133 + 4 + 4 = 160 s (settle 10, after 150).
+    - The vendored load check starts an action that waits on `{point: host}` at the first batch, not at the end of the action whose mark it waits for. So it would accept `after: 143`.
+    - The YAML, `_background_ok`'s docstring and the README say so. A pack-side chain was not added, because it would change other scenarios' load checks.
+    - In the runs the lift was sent about 137 s after launch, 23 s inside the window.
+  - **`fetch_selftest.py`:** 16 new checks, 261 in all (PASS; 245 at `82367f7`). slots selftest PASS.
+  - **Calibrated** on React Native, Lab1, FIX (native `4.1.1-master-399765c`, React Native `82dbc77`). The base expectations, which the other bridges keep, failed on five rows, so React Native got its own.
+    - HOME came 2.3 s after scheduleTask#1. The uid read background and not idle 1.2 s after HOME.
+    - Early was delivered 35.5 s after scheduleTask.
+    - React Native's JS timers stop in the background (2026-12-14 entry), so its `finish()` never ran.
+    - JobScheduler stopped early when the uid idled, 61.1 s after HOME, with reason `constraints`. The SDK answered with a timeout and `true`. Early was rescheduled (`earliest=none` at the lift's read) and held with late.
+    - The SDK's own 60 s timer outlived that stop, so the driver got a second timeout for the same run, 60.0 s after its delivery (fetchTimeouts 2). See the adjacent defect below.
+    - The app was frozen 131 s after HOME: 70.1 s after the stop, and 3.5 s before the lift.
+    - The lift came 137.0 s after scheduleTask. Early and late were delivered 21 and 22 ms after its mark.
+  - **Swept** on all four bridges, on Lab1 and Lab2. Native `4.1.1-master-399765c`; plugins `82dbc77`, `6396f9d`, `856809b` and `99b85eb` (WO-015's branches).
+    - `20261215-100431`: three PASS. Cordova failed with fetchFinished 1 and jobFinished 1, where 2 was predicted.
+    - Cordova once more on its own, on Lab1: the same.
+    - `20261215-102127`, against the final YAML: **4/4 PASS**. Its captures are the ones committed.
+  - **Measured on every bridge (both sweeps):**
+    - Early was delivered 32.7-32.9 s after HOME, while the uid was still active, so it ran although the app was restricted. `historyBetweenMarks` shows the run.
+    - Late was held: `jobsAtLift` names it held while due. It was delivered 19-43 ms after the lift.
+    - On Capacitor, Flutter and Cordova, early finished 1.0-1.9 s after its delivery. Each app was frozen 70.0-70.1 s after that finish, 103.7-104.9 s after HOME. So the freezer counts from the app's last job, not from HOME.
+    - Flutter finished late 1.0 s after its delivery (2 finishes). Capacitor's driver JS did not get late (one `app=event=fetch`), as with an alarm in `restricted-android`, so one finish.
+  - **Found: a WebView's JS timers stop about a minute after HOME.**
+    - Cordova's JS got late (`app=event=fetch n=2`, 2 ms after the SDK's line) and armed its 1000 ms finish (`finishPer`, a `setTimeout`). The finish had not run 24 s later, when the window closed. This held on both devices, in three runs. On Lab2 the app logged nothing more before the harness stopped it.
+    - The driver's 500 ms beat (a `setInterval`, `app=beat`) shows why. On both WebView bridges its last line came about 60 s after HOME (Cordova 59.8-60.7 s, Capacitor 60.3-60.8 s), about 44 s before the freeze, and never again.
+    - In `restricted-android`, whose `background: true` idles the uid at once, the beat ran to each window's end, 58-59 s after HOME, restricted or not. So neither the restriction nor an idle uid stops it within that time.
+    - **NOT CHECKED:** what stops the timers, and whether it needs the restriction. The end of the "previous app" state and the uid's own idle both fall about 60 s after HOME; neither is cited.
+    - INFERRED: a Cordova or Capacitor app whose fetch callback waits on a JS timer would not reach `finish()` for a delivery that comes more than about a minute after HOME.
+    - Offered as a follow-up.
+  - **Adjacent defect, not folded in: the SDK's 60 s timer outlives JobScheduler's stop.**
+    - `FetchJobService.onStopJob` calls `task.onTimeout()` and `jobFinished(params, false)`, then returns `true` (`FetchJobService.java:64-76`).
+    - BGTask's timer (`MAX_TIME`, 60000 ms) is removed only by `finish()`, and `onTimeout` checks only `mFinished` (`BGTask.java:80-85`, `:106-120`, `:200-203`).
+    - So a stopped run gets a second timeout 60 s after its delivery (MEASURED above, React Native).
+    - INFERRED: a `finish(taskId)` that answers that second timeout may finish the wrong BGTask, or cancel the rescheduled one-shot.
+    - Offered as its own work order.
+  - **Reviewed** by a workflow: four lenses (harness code, scenario claims, selftest mutation, docs), each finding checked by an adversarial verifier. Of 23 findings, 22 were upheld and applied, and 1 was refuted: `onStopJob`'s `jobFinished(params, false)` has no effect, because JobScheduler acts on the `true` acknowledgement first. The reschedule is therefore the framework's doing, not the device's. Applied:
+    - Seven selftest checks, each shown to fail under a mutant that had passed before (run on a copy of the harness): the lift boundary, the window bound, `forceIdle` handed to the device, `background: false` still refused, `forceIdle` on a later action, `bg_ms` in ms, and a `change:idle` record that is not idle.
+    - The budget's reach (above), in the docstring, the README and the registration comment.
+    - Wording fixes:
+      - the freeze's timing: from the last job, not from HOME;
+      - what `deliveredAfterLiftMs` reads on React Native: early's run;
+      - the uid-idle time: 61 s after HOME;
+      - the window of the shared delay alarm;
+      - "not active" covering a gone uid;
+      - the Adb seam and the `_validate_hooks` docstring.
+    - The PREDICTED rows were labelled until swept, then replaced by the sweeps' readings.
+  - **Not changed (pre-existing):** `fetch_pack.py:445` and WO-015:219 cite `AppStateTrackerImpl.java:1169-1173` for the active-uid exemption, where `restricted-android.yaml` and this scenario cite `:1171-1173`.

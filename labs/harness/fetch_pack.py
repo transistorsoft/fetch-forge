@@ -437,7 +437,7 @@ def _backends(m):
         return records.get(name)
     _extend(m.Adb, "uid_state", uid_state)
 
-    def to_background(self, plat):
+    def to_background(self, plat, force_idle=True):
         """(WO-015) `background: true` on Android: the app to the background as a user leaving it does, and its uid
         idle, read back.  HOME; the uid's record background (` bg:`) within BACKGROUND_S; `am make-uid-idle <pkg>`,
         which idles a uid only once its process state is background and tells the shell nothing either way
@@ -445,7 +445,11 @@ def _backends(m):
         only a uid that is not active (AppStateTrackerImpl.java:1169-1173), and a uid left alone idles about 60 s
         after it went background.  Refused (the step unscored) when the uid has no record or does not read
         background, then idle.  MEASURED 2026-12-14 (React Native, Lab1): `TOP` until about 1 s after HOME, then
-        `LAST bg:+203ms`; `idle` at the first read after make-uid-idle.  The mark carries the read-back."""
+        `LAST bg:+203ms`; `idle` at the first read after make-uid-idle.  The mark carries the read-back.
+        (WO-002) `forceIdle: false` (force_idle False) sends no make-uid-idle: the uid, read back background and not
+        idle, idles on Android's own clock, BACKGROUND_SETTLE_TIME after it went background (60 s:
+        ActivityManagerConstants.java:253; MEASURED `bg:+1m0s963ms idle`), and until then the restriction spares it.
+        Refused when it already reads idle: the minute the step measures would be gone.  The mark says `idle=no`."""
         package = plat["package"]
         uid = self.app_uid(package)
         if uid is None:
@@ -465,6 +469,12 @@ def _backends(m):
             raise SystemExit("background: uid %s of %s is not background %g s after HOME: %s"
                              % (uid, package, BACKGROUND_S, record[:160]))
         took = time.time() - sent
+        if not force_idle:
+            if uid_flags(record)["idle"]:
+                raise SystemExit("background: uid %s of %s is already idle %.1f s after HOME, with no make-uid-idle: "
+                                 "%s" % (uid, package, took, record[:160]))
+            return "background via=home uid=%s procstate=%s bg_ms=%d idle=no" % (uid, uid_flags(record)["procstate"],
+                                                                                took * 1000)
         r = shell(self, "am", "make-uid-idle", package)
         if r.returncode != 0:
             raise SystemExit("background: `am make-uid-idle %s` exited %d" % (package, r.returncode))
@@ -595,9 +605,13 @@ def _backends(m):
         return "fire %s taskId=%s" % (kind, task_id)
     _extend(m.Simctl, "fire_task", fire_task)
 
-    def to_background(self, plat):
+    def to_background(self, plat, force_idle=True):
         """The app to the background, as a user leaving it would: another app (Settings) launched over it.  The
-        Simulator suspends a backgrounded app within 1 s (MEASURED 2026-11-10); a pushed fetch then resumes it."""
+        Simulator suspends a backgrounded app within 1 s (MEASURED 2026-11-10); a pushed fetch then resumes it.
+        (WO-002) `forceIdle: false` is Android's (a uid's idling): refused at load where ios is not excused, and here."""
+        if not force_idle:
+            raise SystemExit("background: `forceIdle: false` leaves an Android uid to idle on its own; the Simulator "
+                             "has no uid to idle")
         r = labkit.device_call(["xcrun", "simctl", "launch", self.serial, "com.apple.Preferences"], timeout=30)
         if r.returncode != 0:
             raise SystemExit("simctl launch com.apple.Preferences exited %d: %s" % (r.returncode, (r.stderr or "")[-300:]))
@@ -637,7 +651,8 @@ seam("backends.Adb.app_op / set_app_op / restriction_gate / app_uid / uid_state 
      "Simctl.lift_restriction", "extend", "backends.py:248 (beside Adb.kill)",
      "(WO-015) the background restriction's primitives: RUN_ANY_IN_BACKGROUND set and read back, its preconditions, the "
      "app's uid record, Android's `background` (HOME, make-uid-idle, idle read back) and the lift (held read, "
-     "`lift-begin`, allow read back); the Simulator's lift refuses")
+     "`lift-begin`, allow read back); the Simulator's lift refuses; (WO-002) to_background's force_idle False: HOME "
+     "and a background, not-idle read, no make-uid-idle (the Simulator's refuses it)")
 seam("backends.Adb.kill", "wrap", "backends.py:248-267",
      "(WO-015) then the app's uid read back gone from UID states (2 s), else the step is refused; the mark gains "
      "`uid=gone` — seam: a kill read-back hook")
@@ -743,7 +758,13 @@ def _register(m):
         of a property whose vocabulary entry carries `wire:` (a constant) may assert `$` by `type` (its wire) and
         `equals` (one of its type's values) — checked here; the vendored check sees `function|object` in its place,
         and the hook gets its own `$` back.  (WO-015) And the step key `backgroundRestricted:` (this runs for every
-        step, with the scenario's dated excuses): `true` only, in a scenario that excuses ios."""
+        step, with the scenario's dated excuses): `true` only, in a scenario that excuses ios.  (WO-002) And an
+        action's `forceIdle:`: refused unless the scenario excuses ios; its value, false only, is _background_ok's."""
+        actions = step.get("actions")
+        if (isinstance(actions, list) and any(isinstance(a, dict) and "forceIdle" in a for a in actions)
+                and "ios" not in excused):
+            raise SystemExit("%s: `forceIdle:` leaves an Android uid to idle on its own — set it in a scenario whose "
+                             "not_applicable excuses ios, with its date" % where)
         if "backgroundRestricted" in step:
             if step["backgroundRestricted"] is not True:
                 raise SystemExit("%s: `backgroundRestricted:` is true, the app restricted in the background from before "
@@ -831,10 +852,12 @@ def _register(m):
     _extend(m.ACTION_HANDLERS, "fire", m.ActionHandler(
         _fire_ok, lambda dev, item, plat, server: dev.push_fetch(plat) if item["fire"] == "fetch"
         else dev.fire_task(plat, item["fire"], item["taskId"]), oses=("ios",), keys=("taskId",)))
-    # (WO-015) `background` on Android too: HOME, then the uid idled and read back (Adb.to_background).  Its validate
-    # still budgets nothing beyond delay_s, as on iOS: the existing iOS windows were sized without it.
+    # (WO-015) `background` on Android too: HOME, then the uid idled and read back (Adb.to_background).  Without
+    # forceIdle its validate budgets nothing beyond delay_s, as on iOS: the existing iOS windows were sized without it.
+    # (WO-002) `forceIdle: false` beside it leaves the uid to idle on its own, and budgets BACKGROUND_S (_background_ok).
     _extend(m.ACTION_HANDLERS, "background", m.ActionHandler(
-        _flag_ok("background"), lambda dev, item, plat, server: dev.to_background(plat), oses=("android", "ios")))
+        _background_ok, lambda dev, item, plat, server: dev.to_background(plat, item.get("forceIdle", True)),
+        oses=("android", "ios"), keys=("forceIdle",)))
     _extend(m.ACTION_HANDLERS, "terminate", m.ActionHandler(
         _flag_ok("terminate"), lambda dev, item, plat, server: (dev.terminate(plat), "terminate")[1], oses=("ios",)))
     # (WO-015) The lift, `backgroundRestricted: false`, mid-step in a `backgroundRestricted: true` step (_lift_ok):
@@ -936,6 +959,23 @@ def _flag_ok(kind):
     return ok
 
 
+def _background_ok(at, item, step):
+    """`background: true` (ACTION_HANDLERS' validate), nothing budgeted beyond its delay_s.  (WO-002) `forceIdle:
+    false` beside it: HOME, the uid read back background and left to idle on its own (Adb.to_background), so a step can
+    watch the minute in which the restriction spares it.  false only: without it the uid is idled at once.  Android's:
+    the _validate_hooks wrap refuses it where ios is not excused.  It budgets BACKGROUND_S, the read it waits for, to
+    its own span only: the vendored check starts an action that waits on `{point: host}` at the first batch, not at
+    this action's end (labkit.py _after_condition), so a window must leave room for that chain itself
+    (restricted-settle-android's does, to the second)."""
+    _flag_ok("background")(at, item, step)
+    if "forceIdle" not in item:
+        return 0
+    if item["forceIdle"] is not False:
+        raise SystemExit("%s: `forceIdle:` is false, the uid left to idle on its own (60 s after it goes background) "
+                         "— without it, `background: true` idles it at once — not %r" % (at, item["forceIdle"]))
+    return BACKGROUND_S
+
+
 def _force_stop_ok(at, item, step):
     _expect_ok(at, item, "force_stop")
     if item["force_stop"] is not True:
@@ -1003,7 +1043,7 @@ seam("labkit.METRICS", "extend", "labkit.py:3445-3451 (the registry: no override
      "jobsCancelled, React Native HeadlessTask counts, driverEvents/driverTally/driverFinishes, appProcesses, timing "
      "metrics; (phase 2a) the iOS legacy-fetch, custom-task, registration and request metrics; (WO-007) restartOrder; "
      "(WO-015) configureStatus, appOpAtLaunch, restrictionGate, jobsAtLift, alarmsAtLift, historyBetweenMarks, "
-     "deliveredBeforeLift, deliveredAfterLiftMs")
+     "deliveredBeforeLift, deliveredAfterLiftMs; (WO-002) fetchTallyBeforeLift, fetchTallyAfterLift")
 seam("labkit.IMPLICIT / EARLY_METRICS", "hook", "labkit.py:4548, :4571",
      "adds `configureOutcome: ok` and `foreignLines: 0` to every step that expects anything, both early (whole-log) "
      "metrics, in place")
@@ -1013,7 +1053,8 @@ seam("labkit.CAPTURE_EXTRAS", "hook", "run.py:610-623 (end_capture_log)",
      "the host's `dumpsys jobscheduler <pkg>` read as jobscheduler.txt (Android), its header carrying host_ms; "
      "(WO-015) restriction.txt, the lift's reads, and RUN_ANY_IN_BACKGROUND allow again for an app left restricted")
 seam("labkit.ACTION_HANDLERS background", "data", "labkit.py:1773",
-     "(WO-015) `background` on Android too (oses android and ios): HOME, then the uid idled and read back")
+     "(WO-015) `background` on Android too (oses android and ios): HOME, then the uid idled and read back; "
+     "(WO-002) its `forceIdle: false` leaves the uid to idle on its own, ios excused (the _validate_hooks wrap)")
 seam("labkit.NATIVE", "hook", "labkit.py:275; lab_setup.py:236-242, :416-431; inventory.py:30",
      "tsbackgroundfetch / TSBackgroundFetch.xcframework; fetch's own slots, publish_native_fetch.sh (Android) and "
      "publish_native_fetch_ios.sh (iOS)")
@@ -1779,11 +1820,41 @@ def _fetch_metrics(m):
         after = [t - begin for t in stamps if t >= begin]
         return int(round(min(after))) if after else "-"
 
+    def lift_tallies(c):
+        """(WO-002) The taskIds of the SDK's `- Background Fetch event received: <taskId>` lines in the window (the app's
+        own, as fetchTally's), split at the lift's `point=lift-begin` stamp as deliveredBeforeLift splits: (before,
+        after), or None without the mark.  The SDK's line, not the driver's: it is written whether or not the driver's
+        JS gets the delivery.  Android freezes a cached app about 70 s after its last job ends (after HOME, if none
+        ran), and on Capacitor an alarm delivered after that reached the SDK and the plugin, not the driver's JS
+        (restricted-android's description)."""
+        begin = lift_split(c)[0]
+        if begin is None:
+            return None
+        before, after = [], []
+        for l, n in own_window(c):
+            t = c._ts(l) if SDK_LINE.match(l) and "- Background Fetch event received: " in n else None
+            if t is not None:
+                (before if t < begin else after).append(l.split("event received: ", 1)[1].strip())
+        return before, after
+
+    def fetchTallyBeforeLift(c):
+        """(WO-002) fetchTally's counts for the SDK deliveries stamped before the lift's mark (lift_tallies):
+        `taskId=n,…` sorted, '-' for none, `no-lift` without the mark.  With fetchTallyAfterLift, which task Android ran
+        while the app was restricted and which it held for the lift, each by its own taskId
+        (restricted-settle-android)."""
+        split = lift_tallies(c)
+        return "no-lift" if split is None else tally(split[0])
+
+    def fetchTallyAfterLift(c):
+        """(WO-002) As fetchTallyBeforeLift, for the SDK deliveries stamped at or after the lift's mark."""
+        split = lift_tallies(c)
+        return "no-lift" if split is None else tally(split[1])
+
     for fn in (fetchTally, jobIds, jobsRegistered, configureOutcome, jobsAtForceStop, bootBroadcasts, foreignLines,
                jobStops, jobsCancelled, rnHeadlessErrors, headlessNoTask, driverEvents, driverTally, driverFinishes,
                appProcesses, fetchTimeoutSkewMs, headlessLatencyMs, lifecycleTally, restartOrder,
                configureStatus, appOpAtLaunch, restrictionGate, jobsAtLift, alarmsAtLift, historyBetweenMarks,
-               deliveredBeforeLift, deliveredAfterLiftMs):
+               deliveredBeforeLift, deliveredAfterLiftMs, fetchTallyBeforeLift, fetchTallyAfterLift):
         _extend(m.METRICS, fn.__name__, fn)
 
 
