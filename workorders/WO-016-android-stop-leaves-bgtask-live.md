@@ -1,7 +1,7 @@
 ---
 id: WO-016
 title: On Android, JobScheduler's stop does not end the run's BGTask, so its own 60 s timer hands the app a second timeout for the same run, and the stopped BGTask stays listed ahead of the job's next run
-status: approved
+status: verify
 created: 2026-12-15
 platforms: [android]
 submodules: [native/background-fetch]
@@ -281,11 +281,11 @@ Each of these is its own work order if wanted:
 
 - [x] D1, D2 and D4 decided: as recommended (Chris, 2026-12-15)
 - [ ] D3 decided (open: it had no recommendation; decide at release)
-- [ ] `testWO016…` red at `399765c` where expected and green on the fix; the whole of `TSBackgroundFetchTest` passes
-- [ ] Lab: `restricted-settle-android`, React Native, `WO-016` variant reads fetchTimeouts 1 (base: 2); Capacitor, Cordova and Flutter unchanged
-- [ ] Lab: the withheld-finish step on all four bridges reads fetchTimeouts 2 at `399765c` and 1 on the fix
-- [ ] `CHANGELOG-Android.md` entry carries `(WO-016)`
-- [ ] Platform parity: iOS not affected, as cited; nothing to change there
+- [x] `testWO016…` red at `399765c` where expected and green on the fix; the whole of `TSBackgroundFetchTest` passes (three red and both guards green at `399765c` and `8ed5369`; 44/44 at `511dbb1`: Log, 2026-12-15)
+- [x] Lab: `restricted-settle-android`, React Native, `WO-016` variant reads fetchTimeouts 1 (base: 2); Capacitor, Cordova and Flutter unchanged (sweeps `20261215-114741`, FIX, and `20261215-115855`, WO-016: Log, 2026-12-15)
+- [x] Lab: the withheld-finish step on all four bridges reads fetchTimeouts 2 at `399765c` and 1 on the fix (`restricted-settle-withheld`, the same two sweeps; jobFinished 0 and 1)
+- [x] `CHANGELOG-Android.md` entry carries `(WO-016)` (`511dbb1`)
+- [x] Platform parity: iOS not affected, as cited; nothing to change there (`ios/` unchanged at `511dbb1`, and the cited greps find nothing there)
 
 ## Log
 
@@ -311,3 +311,53 @@ Each of these is its own work order if wanted:
   - D4: the uid-idle stop for the all-bridges lab check.
 
   D3 had no recommendation and stays open: decide it at release. Status `approved`. No branch yet.
+- 2026-12-15 — **In progress,** at Chris's word ("Approve as planned"): native `fix/WO-016-android-stop-leaves-bgtask-live`, from native master `8ed5369`; lab pins (a).
+  - **Re-verified before code,** at `8ed5369`, which now merges WO-015's `3638115`:
+    - `BGTask.java`, `FetchJobService.java`, `FetchAlarmReceiver.java`, `LifecycleManager.java`, `BackgroundFetchConfig.java`, `build.gradle` and `ios/` are unchanged since `399765c`. Every cited line matches.
+    - `BackgroundFetch.java`'s lines moved, its code did not: +1 below `:4`, +4 below `:33`, +12 below `:215`. So `onFetch`'s `addTask` is `:236`, `finish(taskId)` `:202-205`, the one-shot's destroy `:207-214`, `doFetch`'s cancel `:276-282`, `stop` `:155`, `:162` and `:166-169`, `start` `:135`.
+    - `TSBackgroundFetchTest`'s BGTask tests are at `:55-129`, after WO-015's imports.
+    - Bridges at fetch-forge `0dc20b7`'s pointers (the WO-015 merges): React Native and Cordova unchanged. Capacitor's default onTimeout is `src/index.ts:181-186`, Flutter's `lib/background_fetch.dart:449-454`: doc lines added above, the same code.
+    - The lab drivers: all four honour `finishOnTimeout: false`. Capacitor `labs/platforms/capacitor/app/www/index.html:81` and Flutter `labs/platforms/flutter/app/lib/main.dart:75` were NOT CHECKED here before.
+  - **Red, MEASURED** (Robolectric; `testDebugUnitTest --tests '*TSBackgroundFetchTest.testWO016*'`). The same at `399765c` (a detached checkout with only the WO-016 section grafted in) and at `8ed5369` (the branch's base, tests only):
+    - `testWO016StopThenTimerDeliversOneTimeout`: expected 1, was 2.
+    - `testWO016TimerThenStopDeliversOneTimeout`: expected 1, was 2.
+    - `testWO016NewRunReleasesOlderTask`: was `A at B=0 A=1 B=0 listed=A`, expected `A at B=1 A=1 B=1 listed=B`. A was still listed when B arrived, and the app's finish ran A's handler, not B's.
+    - The guards passed: `testWO016FinishAfterStopRunsLateHandler`, `testWO016TimerOnlyDeliversOneTimeout`.
+  - **Green on the fix:** the five, and the module's unit tests: `TSBackgroundFetchTest` 44/44, `ExampleUnitTest` 1/1. Lint: 0 errors, no new warning.
+  - **How the tests stop a run:** with `FetchJobService.onStopJob` itself, on a service from `Robolectric.setupService`. Robolectric's `ShadowJobService` takes `jobFinished`, so the Test plan's fallback (a BGTask method) was not needed. A mocked `JobParameters` carries the taskId.
+    - The tests remove the LifecycleManager runnable that `BackgroundFetch`'s constructor posts (`:83`) before advancing the looper. Run, it would register with ProcessLifecycleOwner, whose `onCreate` sets headless (`LifecycleManager.java:138`) and would send a timeout down the headless path. Whether Robolectric dispatches that `onCreate` is NOT CHECKED; each test asserts it is still in the foreground.
+  - **As built:**
+    - `BGTask.cancelTimeout()` is `finish()`'s timer removal, split out. `onStopJob` calls it before `onTimeout`, and `onTimeout` also returns early on `mTimedout`.
+    - `onStopJob` logs `- onStopJob: <taskId>`, with `(stopReason: <n>)` on API 31+. The lab's `jobStopped` (`%- onStopJob%`) still counts it.
+    - `onFetch` releases a previous run with `BGTask.finish()` and logs `- Releasing the previous run, never finished: <taskId>`. The released run's completion handler logs `- jobFinished`, a call JobScheduler drops as stale, so the lab's `jobFinished` counts a release.
+  - **Adjacent, not folded in:** `finish()` unlists the first entry with its taskId (`removeTask(mTaskId)`), not itself.
+    - Change 2 calls `finish()` on the main thread, for a run the app may be finishing late from its bridge's thread.
+    - If both calls pass the `mFinished` check, the handlers still run once: they run under the handler list's lock, and the list is cleared. But the second removal can unlist the new run.
+    - BGTask's thread safety is Out of scope: its own work order, if wanted.
+- 2026-12-15 — **Committed and swept: `verify`.**
+  - **Native:** `511dbb1` on `fix/WO-016-android-stop-leaves-bgtask-live`, at Chris's word ("Yes, commit"): the fix, the five tests and the changelog entry. Pushed to origin at his word ("push the native branch to origin").
+    - Chris merged it into native master: `ab954a5`, "Merge branch 'fix/WO-016-android-stop-leaves-bgtask-live'", a merge commit with parents `8ed5369` and `511dbb1`. Its tree is `511dbb1`'s, so the lab's label below is native master's code.
+    - No release (D3 open).
+  - **Lab setup:**
+    - Label `4.1.1-WO-016-511dbb1`, published to `labs/m2` from the detached checkout `labs/checkouts/native-511dbb168` (`.provenance`: commit `511dbb1`, dirty no).
+    - Variant `WO-016`: that label, `plugin: worktree`, Android only. It sits on `8ed5369`, so it carries WO-015's fix too: `configureStatus` reads 1, and Cordova's `configure()` rejects (`event-arm=rejected`). This scenario asserts neither.
+    - `restricted-settle-android`: React Native's step-1 pin `fetchTimeouts` 2 → 1. A second step, `restricted-settle-withheld` (`withholdFinish: true, finishOnTimeout: false`), runs the first step's chain and window and pins the fix's values on all four bridges: fetchTimeouts 1, jobFinished 1, fetchFinished 0, jobStopped 1, fetchReceived 3 (early 2, late 1), both jobs held at the lift.
+    - A cell now takes about 327 s, past the sweep's default `--timeout` of 300 s, so both sweeps ran with `--timeout 900`.
+  - **Swept, MEASURED** (`./labkit sweep --os android --scenarios restricted-settle-android --timeout 900`; React Native and Capacitor on Lab2, Flutter and Cordova on Lab1; plugins at fetch-forge's pins: React Native `bcdcd15`, Capacitor `7075d57`, Cordova `669c963`, Flutter `1d2543f`). Times are from the `background` mark, which comes about 1.2 s after the uid goes background (`bg_ms`):
+    - **FIX, `20261215-114741`: red exactly where predicted, green everywhere else.**
+      - The withheld step, all four: fetchTimeouts 2, jobFinished 0. Early was delivered 31.5 to 32.4 s after the mark. JobScheduler stopped it 59.8 to 59.9 s after the mark (the uid idling; history `constraints`), 27.5 to 28.3 s after its delivery. Its own timer timed it out again 60.000 to 60.017 s after the delivery.
+      - The first step: React Native's fetchTimeouts 2. Capacitor, Cordova and Flutter green, as in sweeps `20261215-100431` and `-102127`.
+    - **WO-016, `20261215-115855`: PASS on all four, both steps.**
+      - The withheld step, all four: fetchTimeouts 1, jobFinished 1, fetchFinished 0, jobStopped 1. The stop came 59.8 s after the mark and logs `- onStopJob: com.transistorsoft.fetchlab.early (stopReason: 11)`, `STOP_REASON_BACKGROUND_RESTRICTION` (`android.jar`, API 36). No timeout followed 60 s after the delivery.
+      - At the lift, early's retry logs `- Releasing the previous run, never finished: com.transistorsoft.fetchlab.early`, then `- jobFinished` (the stopped run's handler, `FetchJobService.java:55`), in the millisecond of its delivery.
+      - The first step: React Native reads fetchTimeouts 1 and jobFinished 1 (the release). Capacitor, Cordova and Flutter read as at FIX: fetchTimeouts 0, jobStopped 0, late alone held at the lift, and the same finishes.
+    - **Why the missing second timeout is the fix's, not a frozen app's:** the would-be timer (delivery + 60 s) came before each app was frozen (`freezing <pid>`, 70.0 s after the stop). The margin was 38.4 s for React Native and Flutter, and 15.0 s for Capacitor and Cordova.
+  - **Observed, not explained:** in WO-016's sweep, JobScheduler started early on Capacitor and Cordova 54.8 and 54.9 s after the mark. In the other six cells it started at 31.4 to 32.4 s.
+    - The SDK logs the delivery as JobScheduler starts the job (`FetchJobService.java:59` → `BackgroundFetch.java:245`), and the logcat holds no system line about the wait. Why it waited is NOT CHECKED. The two cells ran at the same time, one on each device.
+    - The stop still came at 59.8 s, so those runs lasted 5 s before it, and the readings above stand.
+    - It does show that the step's premise, early delivered before the uid idles, held by only 5 s there. That is a lab margin for WO-002, not WO-016's.
+  - **Left:**
+    - D3, at release.
+    - fetch-forge: this branch into master, and the native pointer bump to `ab954a5`.
+    - D2 (a)'s work order, not yet written.
+    - WO-017's D2 (a) lands on this change: the SDK finishes a run nobody finished 5 s after its timeout. On a native label that carries it, `restricted-settle-withheld`'s finish rows change (WO-017).
