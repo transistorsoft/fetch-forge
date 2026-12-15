@@ -7,7 +7,7 @@
    alarmsAtLift                     0                      expected 0            ok
    historyBetweenMarks              -                      expected -            ok
    deliveredBeforeLift              0                      expected 0            ok
-   deliveredAfterLiftMs             24                     expected <2000        ok
+   deliveredAfterLiftMs             30                     expected <2000        ok
    fetchReceived                    1                      expected 1            ok
    fetchTally                       com.transistorsoft.fetchlab.task=1 expected com.transistorsoft.fetchlab.task=1 ok
    fetchFinished                    1                      expected any          ok

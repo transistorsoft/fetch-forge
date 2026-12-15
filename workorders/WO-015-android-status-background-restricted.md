@@ -643,3 +643,15 @@ supersedes: []
   - Not pushed, not merged, and no parent pointer moved. Until they are fetched or pushed, these commits exist only in this worktree's clones.
   - Each commit holds exactly the tree swept in `20261214-182056` and `20261214-183733`, and checked by the preflights, `./forge verify android` and `flutter test`.
   - **Status `verify`:** every lab and test box is ticked. Open: #583's reply, Chris's to post.
+- 2026-12-14 — **The variant on a clean label: `4.1.1-WO-015-3638115`; swept with the devices swapped, `20261214-192743`: PASS, 32 of 32.**
+  - **The label:** built by setup's own path for a missing label. `lab_setup.native_checkout` made a detached worktree of `native/background-fetch` at `3638115` (`labs/checkouts/native-363811559`, clean), then `publish_native_fetch.sh` published it. Provenance: commit `363811559666…`, `dirty: no`.
+  - **Byte-identical to r2:** the same AAR sha256 (`61565831…`), and all 29 entries the same, the 23 classes in `classes.jar` among them. So every sweep on r2 ran the committed code byte for byte.
+  - **The variant** names the label, with `native_source.android: 363811559666…`, as WO-004's does. `./labkit doctor --variant WO-015` reads it as published, and `./labkit selftest` passes (245).
+    - Until `fix/WO-015-android-status-background-restricted` is pushed, only this worktree's native clone has `3638115`. Another checkout's `./labkit setup` cannot rebuild the label until then.
+  - **The sweep:** `restricted-android`, four bridges, `--android emulator-5582,emulator-5580`.
+    - React Native and Flutter ran on Lab2, Capacitor and Cordova on Lab1: the other way round from `20261214-182056`. So every bridge has now passed on the fix on both devices.
+    - The plugins were their WO-015 commits, clean: React Native `82dbc77`, Capacitor `6396f9d`, Cordova `99b85eb`, Flutter `856809b`. Every capture's run.json records native `3638115`, `dirty: no`.
+    - configureStatus `1` on React Native, Capacitor and Flutter in every restricted step. Cordova's `configure()` rejected (`event-arm=rejected`, `boot=rejected`), and its callback still took the held events.
+    - Nothing was delivered before the lift. Held work ran 24 to 33 ms after `lift-begin`, or 152 to 258 ms where a headless process started.
+    - Preconditions `null`/`null`, not allowlisted, and the app-op `ignore`, in all 20 restricted steps; `allow` in all 12 controls.
+  - **The repo's `restricted-android` WO-015 captures** are now this sweep's. They replace `20261214-182056`'s, which `b110f57` committed.

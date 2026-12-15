@@ -6,29 +6,29 @@
  "scenario": "restricted-android",
  "variant": "WO-015",
  "step": "restricted-task",
- "serial": "emulator-5582",
+ "serial": "emulator-5580",
  "evicted": null,
  "foreignTransistorApps": null,
- "native": "4.1.1-WO-015-r2-dirty",
+ "native": "4.1.1-WO-015-3638115",
  "native_source": {
-  "branch": "fix/WO-015-android-status-background-restricted",
-  "commit": "916231c02e16b94594a5ca86a85a44a6e0b22b4a",
-  "dirty": "yes"
+  "branch": "",
+  "commit": "363811559666800e8feeacab00505a5d71ef84ce",
+  "dirty": "no"
  },
  "channel": null,
  "native_resolved": null,
  "plugin": "default",
  "plugin_source": {
   "checkout": "capacitor/background-fetch",
-  "commit": "1e1ebbd5837c6487faeded4c714687c5a561f39a",
-  "dirty": "yes"
+  "commit": "6396f9daefa2314e5513e37378dcfe6732198f6f",
+  "dirty": "no"
  },
  "device": {
-  "avd": "Lab2",
+  "avd": "Lab1",
   "model": "sdk_gphone64_arm64",
   "os": "Android 16",
   "sdk": "36",
-  "data_free_mb": 2107,
+  "data_free_mb": 2012,
   "display": "awake",
   "fgs_timeout_ms": null,
   "play_services": 263635035
@@ -43,42 +43,42 @@
  },
  "timings": {
   "install_s": 0.2,
-  "step_s": 62.3,
-  "t0": 1797290657.952,
+  "step_s": 62.2,
+  "t0": 1797294659.88,
   "phases": {
-   "terminated": 0.029,
-   "swept": 0.055,
-   "neutral_pre": 0.115,
-   "accuracy": 0.279,
-   "permissions": 0.279,
-   "sleep_end": 0.279,
-   "log_begun": 0.401,
-   "launch_mark": 0.421,
-   "verdict_cleared": 0.444,
-   "launch": 1.093,
-   "settle_end": 11.098,
-   "trigger": 11.133,
-   "end": 62.19,
-   "runner_joined": 62.19,
-   "capture_mark": 62.214,
-   "pusher_joined": 62.214,
-   "log_ended": 62.241,
-   "log_written": 62.242,
-   "capture_extras": 62.269,
-   "db_pulled": 62.271,
-   "run_json": 62.318,
-   "judged": 62.428,
-   "verdict_pushed": 62.459,
-   "settled": 62.963,
-   "neutral_post": 63.053,
-   "terminated_post": 63.098
+   "terminated": 0.021,
+   "swept": 0.041,
+   "neutral_pre": 0.094,
+   "accuracy": 0.292,
+   "permissions": 0.292,
+   "sleep_end": 0.292,
+   "log_begun": 0.414,
+   "launch_mark": 0.432,
+   "verdict_cleared": 0.454,
+   "launch": 0.87,
+   "settle_end": 10.878,
+   "trigger": 10.913,
+   "end": 62.014,
+   "runner_joined": 62.014,
+   "capture_mark": 62.051,
+   "pusher_joined": 62.051,
+   "log_ended": 62.081,
+   "log_written": 62.082,
+   "capture_extras": 62.109,
+   "db_pulled": 62.11,
+   "run_json": 62.163,
+   "judged": 62.274,
+   "verdict_pushed": 62.319,
+   "settled": 62.829,
+   "neutral_post": 63.029,
+   "terminated_post": 63.062
   },
   "calls": {
    "_adb": {
     "n": 17,
-    "s": 0.632,
+    "s": 0.944,
     "bg_n": 2,
-    "bg_s": 0.067
+    "bg_s": 0.245
    },
    "_stop_stream": {
     "n": 2,
@@ -88,31 +88,31 @@
    },
    "app_op": {
     "n": 3,
-    "s": 0.055,
+    "s": 0.058,
     "bg_n": 1,
-    "bg_s": 0.019
+    "bg_s": 0.022
    },
    "app_uid": {
     "n": 1,
-    "s": 0.05,
+    "s": 0.052,
     "bg_n": 1,
-    "bg_s": 0.05
+    "bg_s": 0.052
    },
    "begin_log": {
     "n": 1,
-    "s": 0.123,
+    "s": 0.122,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "dismiss_stale_dialog": {
     "n": 1,
-    "s": 0.025,
+    "s": 0.02,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "end_log": {
     "n": 1,
-    "s": 0.027,
+    "s": 0.03,
     "bg_n": 0,
     "bg_s": 0.0
    },
@@ -124,27 +124,27 @@
    },
    "launch": {
     "n": 1,
-    "s": 0.649,
+    "s": 0.416,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "lift_restriction": {
     "n": 1,
-    "s": 0.135,
+    "s": 0.174,
     "bg_n": 1,
-    "bg_s": 0.135
+    "bg_s": 0.174
    },
    "location_accuracy": {
     "n": 2,
-    "s": 0.047,
+    "s": 0.052,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "mark": {
     "n": 6,
-    "s": 0.136,
+    "s": 0.161,
     "bg_n": 3,
-    "bg_s": 0.058
+    "bg_s": 0.072
    },
    "native_resolved": {
     "n": 1,
@@ -154,21 +154,21 @@
    },
    "network_default": {
     "n": 2,
-    "s": 0.001,
+    "s": 0.0,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "neutral": {
     "n": 2,
-    "s": 0.149,
+    "s": 0.253,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "peek": {
-    "n": 220,
-    "s": 0.144,
-    "bg_n": 220,
-    "bg_s": 0.144
+    "n": 221,
+    "s": 0.163,
+    "bg_n": 221,
+    "bg_s": 0.163
    },
    "permissions": {
     "n": 1,
@@ -178,13 +178,13 @@
    },
    "push_verdict": {
     "n": 4,
-    "s": 0.12,
+    "s": 0.311,
     "bg_n": 2,
-    "bg_s": 0.067
+    "bg_s": 0.245
    },
    "restriction_gate": {
     "n": 1,
-    "s": 0.06,
+    "s": 0.088,
     "bg_n": 0,
     "bg_s": 0.0
    },
@@ -196,40 +196,40 @@
    },
    "set_app_op": {
     "n": 2,
-    "s": 0.076,
+    "s": 0.086,
     "bg_n": 1,
-    "bg_s": 0.04
+    "bg_s": 0.049
    },
    "snapshot": {
     "n": 1,
-    "s": 1.041,
+    "s": 1.084,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "terminate": {
     "n": 2,
-    "s": 0.074,
+    "s": 0.054,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "to_background": {
     "n": 1,
-    "s": 1.566,
+    "s": 1.363,
     "bg_n": 1,
-    "bg_s": 1.566
+    "bg_s": 1.363
    },
    "uid_state": {
-    "n": 7,
-    "s": 0.236,
-    "bg_n": 7,
-    "bg_s": 0.236
+    "n": 6,
+    "s": 0.227,
+    "bg_n": 6,
+    "bg_s": 0.227
    }
   },
   "dialogs": [],
-  "clock_offset_s": -5.444,
-  "clock_offset_rtt_s": 0.02,
+  "clock_offset_s": -5.468,
+  "clock_offset_rtt_s": 0.017,
   "log_phases": {
-   "boot": 1.172
+   "boot": 0.935
   }
  },
  "measure_from": "launch",
@@ -270,12 +270,12 @@
  "host": {
   "error": null,
   "held_s": {
-   "action0": 0.258,
-   "action1": 4.151
+   "action0": 0.259,
+   "action1": 3.947
   },
   "sent_s": {
    "action0": 2.308,
-   "action1": 42.156
+   "action1": 42.148
   }
  },
  "network": {
@@ -349,5 +349,5 @@
   }
  ],
  "year": 2026,
- "when": "2026-12-14 18:25:20"
+ "when": "2026-12-14 19:32:02"
 }
