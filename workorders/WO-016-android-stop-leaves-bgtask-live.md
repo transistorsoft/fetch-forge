@@ -1,7 +1,7 @@
 ---
 id: WO-016
 title: On Android, JobScheduler's stop does not end the run's BGTask, so its own 60 s timer hands the app a second timeout for the same run, and the stopped BGTask stays listed ahead of the job's next run
-status: draft
+status: approved
 created: 2026-12-15
 platforms: [android]
 submodules: [native/background-fetch]
@@ -163,6 +163,12 @@ lift-jobscheduler.txt
 | D3 | Where it ships | the Android release that carries WO-015, or the patch after it | Your call |
 | D4 | The stop used by the all-bridges lab check | `restricted-settle-android`'s uid-idle stop (MEASURED to stop; about 160 s a cell), or `cmd jobscheduler timeout` (NOT CHECKED on the lab image) | The uid-idle stop: it is known to work |
 
+**Decided** by Chris, 2026-12-15 ("Approve as recommended"):
+- D1 (a): a new run releases any older BGTask for its taskId.
+- D2 (a): the stopped one-shot's retry gets its own work order.
+- D4: the uid-idle stop.
+- D3 had no recommendation, so it is still open. Decide it at release.
+
 The anchor id `WO-016` goes in four places:
 - `// (WO-016)` at each change;
 - tests named `testWO016…`, beside WO-015's `testWO015…`;
@@ -247,7 +253,7 @@ The anchor id `WO-016` goes in four places:
 ## Out of scope
 
 Each of these is its own work order if wanted:
-- **Diagnosis item 3,** the stopped one-shot's retry, unless D2 folds it in.
+- **Diagnosis item 3,** the stopped one-shot's retry. It gets its own work order (D2 a), not yet written.
   - With it goes `doFetch`'s cancel of a run that has no config, which leaves that run's BGTask listed with its timer armed (`BackgroundFetch.java:267-270`).
   - Changes 1 and 2 already soften that: the cancel's stop cancels the timer, and the next run releases the entry.
 - **WO-002's suspected defect 3:** a headless class that cannot load strands its BGTask (`BackgroundFetch.java:280-284`, `BGTask.java:215-219`). Under D1 (a), Change 2 ends its shadowing, not the stranding itself.
@@ -273,7 +279,8 @@ Each of these is its own work order if wanted:
 
 ## Verification
 
-- [ ] D1–D4 decided
+- [x] D1, D2 and D4 decided: as recommended (Chris, 2026-12-15)
+- [ ] D3 decided (open: it had no recommendation; decide at release)
 - [ ] `testWO016…` red at `399765c` where expected and green on the fix; the whole of `TSBackgroundFetchTest` passes
 - [ ] Lab: `restricted-settle-android`, React Native, `WO-016` variant reads fetchTimeouts 1 (base: 2); Capacitor, Cordova and Flutter unchanged
 - [ ] Lab: the withheld-finish step on all four bridges reads fetchTimeouts 2 at `399765c` and 1 on the fix
@@ -298,3 +305,9 @@ Each of these is its own work order if wanted:
     - The raw `logcat.txt` and `lift-jobscheduler.txt` are gitignored, so the Diagnosis quotes their key lines.
   - **Committed as a draft** at Chris's word ("Yes, after the merge").
   - **Not done:** nothing measured beyond that one capture; no branch, no code.
+- 2026-12-15 — **Approved by Chris** ("Approve as recommended"), with the recommended decisions:
+  - D1 (a): a new run releases any older BGTask for its taskId;
+  - D2 (a): Diagnosis item 3 gets its own work order, not yet written;
+  - D4: the uid-idle stop for the all-bridges lab check.
+
+  D3 had no recommendation and stays open: decide it at release. Status `approved`. No branch yet.
