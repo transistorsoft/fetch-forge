@@ -513,6 +513,64 @@ This is the transition hazard. Picture an app that combines a fetch plugin on Sw
   - **Still to do:** the release gate above; fetch.transistorsoft.com's Expo setup then needs no `extraPods` entry
     for SDK 51 and later.
 
+- 2026-12-16 — **The plugin docs, CHANGELOGs and docforge give CocoaPods apps the specs repo's two `source` lines**
+  (the first 2026-12-15 entry's "Still to do"). Chris approved the plan "as recommended".
+  - **Decisions (Chris):**
+    - **D-1 (B), Cordova docs only.** `plugin.xml` keeps its one CDN source: cordova-ios 7 apps stay on 4.2.1, and the
+      docs tell them to move to cordova-ios 8. A `<config><source>` would also clone the specs repo in every
+      cordova-ios 8 app, which writes those sources whatever `nospm` says (8.1.0 `lib/Api.js:377-391`, read), and
+      Capacitor's CLI never reads them (8.3.0 `dist/ios/update.js:156-158`, `:268-270`, read).
+    - **D-2 (a):** wording that is true before and after the first push. No doc names a per-pod `:source` or an Expo
+      `extraPods` entry while `Specs` holds no TSBackgroundFetch.
+    - **D-3:** docforge's native Swift setup page and the native hub get the step too.
+    - **D-4:** React Native's pre-0.60 install docs and Flutter's README (no install section) are unchanged.
+  - **Change**, on branch `docs/WO-001-specs-source` in each plugin, each merged `--no-ff` into its local master,
+    unpushed:
+    - react-native `47e72e3`, merge `1493178`: README `### iOS: CocoaPods`, `docs/INSTALL-AUTO-IOS.md`, CHANGELOG.
+    - capacitor `c7367ab`, merge `9528c40`: README `### iOS: CocoaPods`, `help/INSTALL-IOS.md`, CHANGELOG.
+    - cordova `acb6535`, merge `605041b`: the README's cordova-ios 7 bullet (stays on 4.2.1) and Capacitor line,
+      `docs/INSTALL_CAPACITOR.md`, CHANGELOG.
+    - flutter `5d12053`, merge `2eb97a8`: `help/INSTALL-IOS.md`, CHANGELOG.
+    - fetch-forge `13989e2`: the docforge partial `ios-podfile-specs-source.md`, bg-forge's name and shape with
+      TSBackgroundFetch's facts, on the React Native (its React Native tab), Capacitor, Cordova, Flutter, native Swift
+      setup and native hub pages.
+    - Each `## Unreleased` entry corrects the released "CocoaPods apps stay on TSBackgroundFetch 4.2.x" (4.5.0, 8.2.0,
+      7.4.0, 2.0.0).
+    - The Android frozen-page sections of the Capacitor and Cordova READMEs were left alone. `docs/4.1.2-notes`
+      (triage-issue-583) was merged there first (`a4f49a9`, `cebf171`); these merges auto-merged with it.
+  - **Tests:**
+    - `./forge docs site` exit 0. The built HTML of all six pages has both lines, the paragraph and
+      `pod update TSBackgroundFetch`, with no `{{>` left; on the React Native page the block is in the React Native
+      tab.
+    - CocoaPods 1.16.2, a Podfile with `pod 'TSBackgroundFetch', '~> 4.2'` only, scratch `CP_HOME_DIR`s, a local copy
+      of `Specs` for the stand-in 4.2.2 (the 4.2.1 podspec, version changed); nothing pushed:
+      - Both lines, GitHub's `Specs` (`b000cc9`): exit 0, 4.2.1 from trunk. PROVEN safe today.
+      - The specs line alone: exit 1, "Unable to find a specification for `TSBackgroundFetch (~> 4.2)`".
+      - A 4.2.1 lock from trunk, the lines added, then 4.2.2 in the copy: `pod install` keeps 4.2.1;
+        `pod update TSBackgroundFetch` takes 4.2.2, "source changed … from `trunk`". A fresh install takes 4.2.2.
+      - No lines while the copy holds 4.2.2: exit 0 on 4.2.1, no warning, and `pod outdated` says "No pod updates are
+        available". PROVEN silent.
+  - **Compared with bg-forge (WO-217):** the same partial in the same places (fetch-forge has no demo-prompt
+    partial), plus the Cordova page (Capacitor-hosted) and the native Swift setup page. Without the specs line, a
+    geolocation app's `pod install` fails (its plugins ask `~> 4.10.0`); a fetch app stays on 4.2.1 with no message,
+    which is why every page says so. bg-forge's READMEs and CHANGELOGs don't carry the lines yet.
+  - **`publish-ios.sh` needs no change for the first push** (`cc87bb7`, now on GitHub's `master`). This Mac's
+    `pod repo list` shows `trunk` only, so its guard stops the script, before any commit, until
+    `pod repo add transistorsoft https://github.com/transistorsoft/Specs.git` is run once.
+  - **Verification: the docs box stays unticked.** The RN, Capacitor and Cordova READMEs, Flutter's install doc and
+    docforge now carry the freeze notice; the one-channel rule is still in Cordova's README only.
+  - **Still to do:**
+    - Push the four plugin masters (Chris); then bump fetch-forge's submodule pointers, and `./forge publish docs`.
+    - The first TSBackgroundFetch in `Specs` (Chris): the next release, or the 4.2.1 backfill. A backfill puts 4.2.1
+      in both sources, so apps with both lines print "Found multiple specifications" (WO-217 mechanic 3). Either one
+      opens the Expo plugin's release gate; then the Expo docs (`docs/INSTALL-EXPO.md`, docforge's Expo tab) get the
+      SDK 50 `extraPods` note.
+    - The geolocation warnings ("stay on 4.4.2 / 8.1.4 / 7.3.1 / 1.7.0"): Cordova's README (`:68`) is live.
+      TSLocationManager 4.9.0 and later accept TSBackgroundFetch `>= 4.2.1, < 5.0`; each geolocation plugin's
+      released range needs its own check.
+    - React Native's pre-0.60 install docs: delete them, or mark them obsolete.
+    - The one-channel rule in the RN, Capacitor and Flutter READMEs and in docforge.
+
 ## Appendix A: React Native `ios/Package.swift` (PROVEN in experiment A on RN 0.88.1)
 
 The React Native paths are relative to the autolinking symlink `<app>/ios/build/generated/autolinking/libs/RNBackgroundFetch`, not to the file's real location; react-native-safe-area-context 5.11.1 uses the same pattern. The package name and product name must equal the SwiftName (`swiftpmConfig.name`). React Native's remote SwiftPM mode (`RN_SPM_REMOTE_URL`) is expected to break these paths: **NOT TESTED**.
