@@ -1,7 +1,7 @@
 ---
 id: WO-019
 title: On Android, a finish of a one-shot run that JobScheduler stopped ends the task's config, so Android's retry of it is cancelled as it starts and the app gets a timeout for a run it never received; WO-017's grace finish now does this to every stopped one-shot outside headless mode
-status: approved
+status: in-progress
 created: 2026-12-15
 platforms: [android]
 submodules: [native/background-fetch]
@@ -304,13 +304,13 @@ Each of these is its own work order, if wanted:
 ## Verification
 
 - [x] D1, D2 and D3 decided (Log, 2026-12-16)
-- [ ] `testWO019…` red at `712b14c` where expected and green on the fix; `TSBackgroundFetchTest` passes whole; `./forge verify android`
-- [ ] Offline: the new pins read FIX's `20261215-155316` captures red and WO-016's `20261215-115855` captures green
+- [x] `testWO019…` red at `712b14c` where expected and green on the fix; `TSBackgroundFetchTest` passes whole; `./forge verify android` (red at `4520549`, whose main sources are `712b14c`'s: five red, two guards green; then 58 of 58, and 59 of 59; six mutants each killed: Log, 2026-12-16)
+- [x] Offline: the new pins read FIX's `20261215-155316` captures red and WO-016's `20261215-115855` captures green (Capacitor's frozen page aside, as predicted: Log, 2026-12-16)
 - [ ] Lab: `restricted-settle-android` PASS on all four bridges on variant `WO-019`, on Lab1 and Lab2; FIX (`712b14c`) red where predicted
 - [ ] Lab: point (c)'s step on Flutter, red at FIX and green on the fix
 - [ ] D3 (a), before 4.1.2 ships: the Android board (18 scenarios on four bridges, as FIX's on 2026-12-15) swept on the release candidate's label, green or each red explained in a work order
 - [ ] `CHANGELOG-Android.md` entry carries `(WO-019)`
-- [ ] Platform parity: iOS not affected, as cited
+- [x] Platform parity: iOS not affected, as cited (`ios/` unchanged at `4520549`, the cited lines re-read: Log, 2026-12-16)
 
 ## Log
 
@@ -331,3 +331,38 @@ Each of these is its own work order, if wanted:
   - D3 (a): 4.1.2 waits for this, then ships from native master with it and WO-015's tests, after the Android board is swept again on it (Verification, a new box). D3 had no recommendation here; the WO-015 session recommended (a), and the question named it.
 
   WO-015's D7, 4.1.2 from `712b14c`, no longer holds, and WO-015's Log says so. Status `approved`. No branch yet.
+- 2026-12-16 — **Re-verified at native master `4520549`, then implemented** (worktree `agitated-knuth-4fca31`). Status `in-progress`.
+  - **The diagnosis holds.** `712b14c..4520549` changes only `TSBackgroundFetchTest.java` (+35 lines, WO-015's tests), and every native line cited above reads the same. The test file's lines after `:656` moved by 35: `wo016Configure` is now `:715-733`, `wo016Stop` `:740-747`, and WO-016's "so a finish leaves its config" `:714`. `ios/` is unchanged since `399765c` (`git diff --stat 399765c 4520549 -- ios/`: empty), and the iOS lines in Platform parity read as cited.
+  - **The points this order left open,** walked through with Chris, who answered "Yes, as recommended":
+    - the mark is a set of taskIds in `BackgroundFetch`, under `mConfig`'s lock. `onStopJob` sets it, when it finds the run listed, before the timeout. It is cleared when `doFetch` finds the config of a run of that taskId (every branch, headless too), and by `stop(taskId)`, `stop()` and `scheduleTask()`. A periodic task is marked too, which changes nothing for it.
+    - `finish(taskId)` of a marked one-shot logs `- Keeping the config of <taskId>: JobScheduler stopped its run and will run it again`. The line does not start `- finish:`, so the lab's `fetchFinished` does not count it.
+    - Left as is: an app's `finish(taskId)` that crosses JobScheduler's stop in the same instant can still end the config before the mark is set. The retry then meets Change 2, so the app gets no timeout, and the app had finished that run. INFERRED.
+    - One test beyond the Test plan: `testWO019StopCancelsHeldRetry`, the Scope check's `stop(taskId)` that now cancels the held retry.
+    - The docs line: yes, in `docforge/db/BackgroundFetch.scheduleTask.yaml`'s Android section.
+    - D3 (a)'s board: native master's merge of this fix is the release candidate. FIX moves to it, and the board is swept on FIX. The point (c) step runs red on FIX at `712b14c` first.
+  - **Branch** `fix/WO-019-android-stopped-one-shot-loses-retry` in `native/background-fetch`, from `4520549`.
+  - **Red at `4520549`** (MEASURED; its main sources are `712b14c`'s). The seven tests, before the fix: five fail, as predicted, and the two guards pass.
+    - `testWO019GraceFinishKeepsStoppedOneShot`: after the grace `config=no persisted=no job=pending fetches=1 timeouts=1`, after the retry `config=no persisted=no job=none fetches=1`: the config gone, the retry not delivered, its job cancelled.
+    - `testWO019AppFinishOnTimeoutKeepsStoppedOneShot` (point c) and `testWO019LateFinishKeepsStoppedOneShot`: the same.
+    - `testWO019NoConfigRunHandsNoTimeout` (point b): after the run `listed=yes finishes=0`, then `timeouts=1`, from the stop.
+    - `testWO019StopCancelsHeldRetry`: `job=pending` after `stop(taskId)`.
+    - `testWO019RetryFinishEndsOneShot` and `testWO019TimerTimeoutEndsOneShot`: pass.
+    - Robolectric's JobScheduler keeps the job through the simulated stop (`job=pending` after the grace), which the Test plan left NOT CHECKED. So the `getPendingJob` assertions read the SDK's cancel.
+  - **Green on the fix:** `TSBackgroundFetchTest` 58 of 58 (51 before, and these 7); `./forge verify android --offline` 59 of 59.
+  - **Mutants** (each the fix minus one piece, in a fresh copy of `android/`): all six fail the class.
+
+    | Mutant | Failing tests |
+    |---|---|
+    | No mark in `onStopJob` | Grace, AppFinishOnTimeout, LateFinish, StopCancelsHeldRetry |
+    | The mark kept at the retry's delivery | RetryFinishEndsOneShot |
+    | The mark set at every timeout, not at the stop | TimerTimeoutEndsOneShot |
+    | No `task.finish()` in the no-config branch | NoConfigRunHandsNoTimeout |
+    | No cancel in the no-config branch | NoConfigRunHandsNoTimeout |
+    | The config kept only while the run is listed ("Marking only the BGTask") | LateFinishKeepsStoppedOneShot |
+  - **The lab, offline.** `restricted-settle-android` pins `driverTally` and `jobsCancelled` in both steps. The withheld step's `fetchFinished` moves 0 → 1, and it pins `graceFinishes` 1. A third step, `restricted-settle-finish-on-timeout`, is point (c). Its Flutter row pins `graceFinishes` 0 and `driverFinishes` `fetch:withheld=3,timeout:ok=1`. On the WebView bridges the page freezes about 60 s after HOME and the stop comes about a second later, so which finish comes first there is not pinned.
+    - Re-scored with `./labkit summarize`, read-only, from `labs/baselines/2026-12-15-WO-015-test-gaps/`.
+    - **FIX `20261215-155316`:** red on the new pins in the withheld step on all four bridges, and in React Native's first step: `driverTally` `fetch:early=1,fetch:late=1,timeout:early=2`, `jobsCancelled` `-606182790`. The other three bridges' first step passes.
+    - **WO-016 `20261215-115855`:** green on the new pins but Capacitor, whose plugin then got no event on the frozen page. The withheld step reads red on `fetchFinished` 1 and `graceFinishes` 1, WO-017's rows, which WO-016's label predates.
+    - `./labkit selftest`: PASS (282 checks, the slots selftest, the vendor check).
+  - **The docs line,** checked on a site built offline (`UV_OFFLINE=1 ./forge docs site`): all six platforms' `BackgroundFetch` pages render it.
+  - **Not done yet:** the commits (Chris sees each diff first), the `WO-019` label and variant, the sweeps, the merges.

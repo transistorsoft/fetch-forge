@@ -1,0 +1,16 @@
+name: WO-019
+description: FIX with native at WO-019's fix — tsbackgroundfetch from fix/WO-019-android-stopped-one-shot-loses-retry (Android only)
+# (WO-019) The variant the fix is proved on: native/background-fetch at the fix commit 2341777 instead of 712b14c, and
+# each bridge's own checkout, as FIX.  Android only: the fix touches BackgroundFetch.java and FetchJobService.java, and
+# a sweep runs it with --os android.
+# native: 4.1.1-WO-019-2341777, published by labs/harness/publish_native_fetch.sh from a detached worktree of
+#   native/background-fetch at 2341777 (labs/m2/.provenance: dirty no), as WO-017's was.  2341777 sits on native master
+#   4520549, which adds WO-015's unit tests to 712b14c, so beside WO-019 this label carries WO-015's, WO-016's and
+#   WO-017's fixes, as FIX's does.  fetch_pack._native_android rebuilds it from native_source.android when labs/m2
+#   lacks it and the commit is in the checkout's native clone: 2341777 is in the main checkout's from WO-019's merge, and
+#   on no remote until native master is pushed.
+# plugin: `worktree`, as FIX: each bridge's own checkout, its commit and dirty flag in run.json's plugin_source.
+native: 4.1.1-WO-019-2341777
+native_source:
+  android: 23417771131d5dec5ccb2a0541f645c3712dccf4
+plugin: worktree

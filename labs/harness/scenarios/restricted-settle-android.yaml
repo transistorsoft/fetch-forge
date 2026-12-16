@@ -85,10 +85,28 @@ description: >
   which onFetch logs before doFetch reads the config.  Not re-pinned: WO-019 (draft) proposes the SDK change (WO-015's
   Log, 2026-12-15, "FIX moves to `712b14c`").
 
+  (WO-019) The fix keeps a stopped one-shot's config until JobScheduler's retry of it is delivered, and the steps pin
+  its values: in the withheld step fetchFinished 1, jobFinished 1 and graceFinishes 1, the grace's finish of early's
+  stopped run, which keeps its config, with fetchTimeouts 1 and jobStopped 1; in React Native's first step
+  fetchTimeouts 1 and jobStopped 1.  The delivery rows count the SDK's line, which a retry it then cancels logs too, so
+  every step also pins the driver's view (driverTally) and the SDK's cancels (jobsCancelled): on the fix the driver
+  gets early's retry, one timeout, and nothing is cancelled.  FIX at 712b14c reads red on both, in the withheld step on
+  all four bridges and in React Native's first step: no retry, timeout early 2 and jobsCancelled -606182790.  WO-016's
+  label reads green on both but on Capacitor, whose plugin then (7075d57, before WO-017's D1 (a)) got no event on the
+  frozen page (both sweeps' captures re-scored offline: WO-019's Log).
+
+  THE THIRD STEP, restricted-settle-finish-on-timeout (WO-019, point (c)): the withheld step with the timeout's finish
+  left on (finishOnTimeout at its default), as each plugin's default onTimeout does.  Flutter's driver finishes the
+  stop's timeout at once, its Dart timer running in the background, so the grace never comes (graceFinishes 0): the
+  app's own finish(taskId) is the one that keeps early's config, and at 712b14c it ended it, so FIX reads red there
+  without the grace (timeout early 2, jobsCancelled -606182790).  React Native's and the WebView drivers' finishes
+  wait on held timers, so they take the grace's route, as in the withheld step; on the WebView bridges the page
+  freezes about 60 s after HOME and the stop comes about a second later, so which finish comes first is not pinned.
+
   Outside restricted-android: that scenario asserts status() 1 in every restricted step, so on FIX it read red until
   FIX moved to 712b14c (WO-015).  This one asserts no status and reads the same on either; configureOutcome and
   configureStatus are recorded (Cordova's configure() rejects for a restricted app from WO-015's fix on).  Each of its
-  two steps is three times as long as theirs, about 160 s.  Not in the SUITE.
+  three steps is three times as long as theirs, about 160 s.  Not in the SUITE.
 platforms: [react-native, capacitor, flutter, cordova]
 not_applicable:
   ios: "2026-12-15 — the background restriction is Android's: the app-op RUN_ANY_IN_BACKGROUND, and the idling of
@@ -136,6 +154,9 @@ steps:
       jobFinished: 2
       fetchTimeouts: 0
       jobStopped: 0
+      # (WO-019) What the driver got, and what the SDK cancelled: the tallies above count a retry it then cancels.
+      driverTally: "fetch:com.transistorsoft.fetchlab.early=1,fetch:com.transistorsoft.fetchlab.late=1"
+      jobsCancelled: "-"
       jobStops: any
       jobIds: any
       duplicateJobs: 0
@@ -153,7 +174,11 @@ steps:
         # again, and reads 2 at 712b14c, from the SDK's cancel of early's retry (the description).
         fetchTimeouts: 1
         jobStopped: 1
-      # Late comes after the freeze and reaches the SDK and the plugin, not the driver's JS, so only early finishes.
+        # (WO-019) The driver gets early's retry.  FIX at 712b14c: fetch early 1 and timeout early 2, the retry
+        # cancelled (jobsCancelled -606182790).
+        driverTally: "fetch:com.transistorsoft.fetchlab.early=2,fetch:com.transistorsoft.fetchlab.late=1,timeout:com.transistorsoft.fetchlab.early=1"
+      # Late comes after the freeze.  Since WO-017's D1 (a) (the plugin's evaluateJavascript) its event reaches the
+      # driver's JS (driverTally), but the page's timers are held, so its finish does not run: only early finishes.
       capacitor: {fetchFinished: 1, jobFinished: 1}
       # Late reaches the driver's JS, but the WebView's timers have stopped, so its finish does not run (the
       # description): only early finishes.
@@ -195,15 +220,76 @@ steps:
       deliveredAfterLiftMs: "<2000"
       fetchReceived: 3
       fetchTally: "com.transistorsoft.fetchlab.early=2,com.transistorsoft.fetchlab.late=1"
-      fetchFinished: 0
-      # (WO-016) The release of early's stopped run when its retry arrives: no finish runs.  FIX at 399765c: 0; at
-      # 712b14c: 2, one per grace finish, and fetchFinished 2 with them (the description).
+      # (WO-019) The grace's finish of early's stopped run, 5 s after its timeout (WO-017), which keeps early's config
+      # for the retry.  WO-016's label: fetchFinished 0 and jobFinished 1, the release of the stopped run when its
+      # retry arrived (no grace there).  FIX at 399765c: 0 and 0; at 712b14c: 2 and 2, one per grace finish.
+      fetchFinished: 1
       jobFinished: 1
+      graceFinishes: 1
       # (WO-016) The stop's timeout alone.  FIX at 399765c: 2, early's own timer about 32 s after the stop; at 712b14c:
       # 2, from the SDK's cancel of early's retry at the lift (the description).
       fetchTimeouts: 1
       jobStopped: 1
+      # (WO-019) The driver gets early's retry, and the SDK cancels nothing.  FIX at 712b14c: fetch early 1 and timeout
+      # early 2, the retry cancelled (-606182790) and its cancel's stop timed out.
+      driverTally: "fetch:com.transistorsoft.fetchlab.early=2,fetch:com.transistorsoft.fetchlab.late=1,timeout:com.transistorsoft.fetchlab.early=1"
+      jobsCancelled: "-"
       jobStops: any
       jobIds: any
       duplicateJobs: 0
       headlessEvents.fetch: 0
+  - name: restricted-settle-finish-on-timeout
+    # (WO-019, point (c)) The withheld step with the timeout's finish left on (finishOnTimeout at its default), as each
+    # plugin's default onTimeout does (the description).  The same window as the first step's, to the second.
+    backgroundRestricted: true
+    settle: 10
+    after: 150
+    extras: {withholdFinish: true}
+    hooks:
+      - api: scheduleTask
+        args: {taskId: com.transistorsoft.fetchlab.early, delay: 20000, periodic: false}
+        outcome: resolved
+      - api: scheduleTask
+        args: {taskId: com.transistorsoft.fetchlab.late, delay: 75000, periodic: false}
+        outcome: resolved
+    events:
+      - subscribe: configure
+        args: {minimumFetchInterval: 15, stopOnTerminate: true, enableHeadless: false, startOnBoot: false}
+        min: 1
+        returns: {$: {type: string, equals: com.transistorsoft.fetchlab.early}}
+    actions:
+      - {after: {api: "scheduleTask#1"}, delay_s: 2, background: true, forceIdle: false}
+      - {after: {point: host}, delay_s: 133, backgroundRestricted: false}
+    expect:
+      crashes: 0
+      configureOutcome: any
+      configureStatus: any
+      appOpAtLaunch: ignore
+      restrictionGate: any
+      jobsRegistered: "-1681913681,-606182790,999"
+      historyBetweenMarks: "-606182790:START=1,-606182790:STOP=1"
+      jobsAtLift: "-1681913681,-606182790"
+      alarmsAtLift: 0
+      fetchTallyBeforeLift: "com.transistorsoft.fetchlab.early=1"
+      fetchTallyAfterLift: "com.transistorsoft.fetchlab.early=1,com.transistorsoft.fetchlab.late=1"
+      deliveredAfterLiftMs: "<2000"
+      fetchReceived: 3
+      fetchTally: "com.transistorsoft.fetchlab.early=2,com.transistorsoft.fetchlab.late=1"
+      # One finish of early's stopped run, the driver's or the grace's, which keeps its config.  FIX at 712b14c: 2 and
+      # 2, the second for the cancelled retry's stray timeout (INFERRED from the withheld step's chain).
+      fetchFinished: 1
+      jobFinished: 1
+      graceFinishes: any
+      fetchTimeouts: 1
+      jobStopped: 1
+      driverTally: "fetch:com.transistorsoft.fetchlab.early=2,fetch:com.transistorsoft.fetchlab.late=1,timeout:com.transistorsoft.fetchlab.early=1"
+      jobsCancelled: "-"
+      jobStops: any
+      jobIds: any
+      duplicateJobs: 0
+      headlessEvents.fetch: 0
+    platform_expect:
+      # The driver's own finish in onTimeout, at once, before the grace: point (c).  Every fetch is withheld (3).
+      flutter: {graceFinishes: 0, driverFinishes: "fetch:withheld=3,timeout:ok=1"}
+      # The driver's finish waits on a paused JS timer: the grace finishes the stopped run.
+      react-native: {graceFinishes: 1}
