@@ -21,9 +21,9 @@ supersedes: []
 > - **Native:** `712b14c`, native master: the lab's `4.1.1-master-712b14c`, which carries WO-015, WO-016 and WO-017. Android paths are under `android/tsbackgroundfetch/src/main/java/com/transistorsoft/tsbackgroundfetch/`. `ios/` is unchanged since `399765c` (`git diff --stat 399765c 712b14c -- ios/`: empty).
 > - **Bridges:** fetch-forge `8463ef2`'s pins, the FIX sweep's: React Native `bcdcd15`, Capacitor `5bef295`, Cordova `390fb2e`, Flutter `1d2543f`.
 > - **AOSP:** not re-read. JobScheduler's reschedule after onStopJob's `true`, and its stop of a job cancelled inside `onStartJob`, are WO-016's (PROVEN there at `android16-release`); both sweeps MEASURED them. Stop reasons from `android.jar` API 36: 1 is `STOP_REASON_CANCELLED_BY_APP`, 11 `STOP_REASON_BACKGROUND_RESTRICTION`.
-> - **The captures** are raw and gitignored, so the lines this rests on are quoted below. They stay where they are until those worktrees are removed:
->   - FIX, sweep `20261215-155316`: `.claude/worktrees/triage-issue-583-bed664/labs/captures/<bridge>/restricted-settle-android/FIX/<step>/`.
->   - WO-016, sweep `20261215-115855`: `.claude/worktrees/gallant-williamson-a66920/labs/captures/<bridge>/restricted-settle-android/WO-016/<step>/`.
+> - **The captures** are raw and gitignored, so the lines this rests on are quoted below. Session worktrees are not kept (`gallant-williamson-a66920` was deleted on 2026-12-16), so copies are in the main checkout's gitignored `labs/baselines/2026-12-15-WO-015-test-gaps/`, with a `MANIFEST.sha256` and a `README.txt` naming the sources:
+>   - FIX, sweep `20261215-155316`: `labs/baselines/2026-12-15-WO-015-test-gaps/labs/captures/<bridge>/restricted-settle-android/FIX/<step>/`.
+>   - WO-016, sweep `20261215-115855`: `labs/baselines/2026-12-15-WO-015-test-gaps/wo016-gallant-williamson-a66920/labs/captures/<bridge>/restricted-settle-android/WO-016/<step>/`.
 
 ## Diagnosis
 
@@ -318,3 +318,4 @@ Each of these is its own work order, if wanted:
     - the stop reasons in `android.jar` API 36.
   - **Not re-read:** AOSP. WO-016's citations stand, and both sweeps measured what they say.
   - **Not done:** nothing run on a device; no branch, no code, no scenario changed.
+- 2026-12-16 — **The captures' paths point at their copies** in `labs/baselines/2026-12-15-WO-015-test-gaps/` (Citations), after `gallant-williamson-a66920` was deleted. The quoted lines are unchanged.
