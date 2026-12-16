@@ -29,6 +29,8 @@ examples:
           taskId: 'com.foo.sync',
           delay: 60000,
           requiredNetworkType: BackgroundFetch.NETWORK_TYPE_UNMETERED,
+        }).catch((reason) => {
+          console.warn('[BackgroundFetch] scheduleTask() rejected:', reason);
         });
       dart: |-
         BackgroundFetch.scheduleTask(TaskConfig(

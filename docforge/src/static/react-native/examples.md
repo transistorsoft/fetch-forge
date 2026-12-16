@@ -25,7 +25,10 @@ export default class App extends React.Component {
         console.log("[BackgroundFetch] TIMEOUT:", taskId);
         BackgroundFetch.finish(taskId);
       }
-    );
+    ).catch((reason) => {
+      console.warn("[BackgroundFetch] configure() rejected:", reason);
+      return BackgroundFetch.status();
+    });
     console.log("[BackgroundFetch] configure status:", status);
   }
 }
@@ -40,6 +43,8 @@ BackgroundFetch.scheduleTask({
   periodic: false,
   forceAlarmManager: true,
   requiredNetworkType: BackgroundFetch.NETWORK_TYPE_ANY,
+}).catch((reason) => {
+  console.warn("[BackgroundFetch] scheduleTask() rejected:", reason);
 });
 ```
 
@@ -61,7 +66,10 @@ const status = await BackgroundFetch.configure(
   async (taskId: string) => {
     BackgroundFetch.finish(taskId);
   }
-);
+).catch((reason) => {
+  console.warn("[BackgroundFetch] configure() rejected:", reason);
+  return BackgroundFetch.status();
+});
 ```
 
 ## Headless Task (Android)
@@ -97,7 +105,7 @@ BackgroundFetch.registerHeadlessTask(MyHeadlessTask);
 ## Checking Status
 
 ```typescript
-const status = await BackgroundFetch.status;
+const status = await BackgroundFetch.status();
 
 switch (status) {
   case BackgroundFetch.STATUS_AVAILABLE:
