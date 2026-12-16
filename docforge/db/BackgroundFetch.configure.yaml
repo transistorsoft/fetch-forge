@@ -6,6 +6,12 @@ description: |-
   Calling `configure` automatically starts background-fetch (equivalent to calling
   [[BackgroundFetch.start]] immediately after configuration).
 
+  On Android, when the user has restricted the app's background activity (Android 9+), `configure`
+  still schedules the fetch, and from tsbackgroundfetch 4.1.2 [[BackgroundFetch.status]] answers
+  [[BackgroundFetchStatus.STATUS_DENIED]] (`1`). The plugins' `configure` passes that status on:
+  React Native, Capacitor and Flutter resolve with it, and Cordova rejects with it (React Native and
+  Capacitor from their next releases).
+
   The [[BackgroundFetchConfig.minimumFetchInterval]] option controls how frequently
   iOS will wake your app in the background.  Android uses `JobScheduler` (or
   `AlarmManager` when [[AbstractConfig.forceAlarmManager]] is `true`) and supports
@@ -33,6 +39,9 @@ examples:
           // The OS is about to kill your app — stop all work immediately.
           console.log('[BackgroundFetch] TIMEOUT, taskId:', taskId);
           BackgroundFetch.finish(taskId);
+        }).catch((reason) => {
+          console.warn('[BackgroundFetch] configure() rejected:', reason);
+          return BackgroundFetch.status();
         });
 
         console.log('[BackgroundFetch] status:', status);
@@ -96,6 +105,8 @@ examples:
           BackgroundFetch.finish(taskId);
         }, (taskId) => {
           BackgroundFetch.finish(taskId);
+        }).catch((reason) => {
+          console.warn('[BackgroundFetch] configure() rejected:', reason);
         });
       dart: |-
         BackgroundFetch.configure(BackgroundFetchConfig(
