@@ -4,7 +4,7 @@
    fetchReceived                    1                      expected 1            ok
    fetchTally                       com.transistorsoft.fetchlab.frozen=1 expected com.transistorsoft.fetchlab.frozen=1 ok
    pageLifecycle                    freeze=1,hidden=1      expected freeze=1,hidden=1 ok
-   pageFreezeMs                     60001                  expected <62000       ok
+   pageFreezeMs                     59999                  expected <62000       ok
    pageAtDelivery                   frozen=1               expected frozen=1     ok
    driverEvents                     fetch=1,timeout=1      expected fetch=1,timeout=1 ok
    driverLatencyMs                  3                      expected <1000        ok
@@ -13,7 +13,7 @@
    graceFinishes                    1                      expected 1            ok
    fetchFinished                    1                      expected 1            ok
    jobFinished                      1                      expected 1            ok
-   runMs                            65013                  expected <67000       ok
+   runMs                            65019                  expected <67000       ok
    jobStops                         -1567544727:app_called_jobFinished=1,999:onStartJob_returned_false=1 expected -1567544727:app_called_jobFinished=1,999:onStartJob_returned_false=1 ok
    jobStopped                       0                      expected 0            ok
    duplicateJobs                    0                      expected 0            ok

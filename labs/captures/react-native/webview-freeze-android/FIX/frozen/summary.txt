@@ -7,13 +7,13 @@
    pageFreezeMs                     -                      expected -            ok
    pageAtDelivery                   -                      expected -            ok
    driverEvents                     fetch=1,timeout=1      expected fetch=1,timeout=1 ok
-   driverLatencyMs                  6                      expected <1000        ok
+   driverLatencyMs                  5                      expected <1000        ok
    driverFinishes                   -                      expected -            ok
    fetchTimeouts                    1                      expected 1            ok
    graceFinishes                    1                      expected 1            ok
    fetchFinished                    1                      expected 1            ok
    jobFinished                      1                      expected 1            ok
-   runMs                            65068                  expected <67000       ok
+   runMs                            65013                  expected <67000       ok
    jobStops                         -1567544727:app_called_jobFinished=1,999:onStartJob_returned_false=1 expected -1567544727:app_called_jobFinished=1,999:onStartJob_returned_false=1 ok
    jobStopped                       0                      expected 0            ok
    duplicateJobs                    0                      expected 0            ok

@@ -7,7 +7,7 @@
    alarmsAtLift                     0                      expected 0            ok
    historyBetweenMarks              -                      expected -            ok
    deliveredBeforeLift              0                      expected 0            ok
-   deliveredAfterLiftMs             18                     expected <2000        ok
+   deliveredAfterLiftMs             20                     expected <2000        ok
    fetchReceived                    1                      expected 1            ok
    fetchTally                       capacitor-background-fetch=1 expected any          ok
    driverEvents                     fetch=1                expected fetch=1      ok

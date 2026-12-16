@@ -7,7 +7,7 @@
    alarmsAtLift                     0                      expected 0            ok
    historyBetweenMarks              -                      expected -            ok
    deliveredBeforeLift              0                      expected 0            ok
-   deliveredAfterLiftMs             146                    expected <2000        ok
+   deliveredAfterLiftMs             163                    expected <2000        ok
    fetchReceived                    1                      expected 1            ok
    headlessEvents.fetch             1                      expected 1            ok
    headlessEvents.timeout           0                      expected 0            ok
