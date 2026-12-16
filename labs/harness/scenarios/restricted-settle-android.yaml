@@ -99,9 +99,17 @@ description: >
   left on (finishOnTimeout at its default), as each plugin's default onTimeout does.  Flutter's driver finishes the
   stop's timeout at once, its Dart timer running in the background, so the grace never comes (graceFinishes 0): the
   app's own finish(taskId) is the one that keeps early's config, and at 712b14c it ended it, so FIX reads red there
-  without the grace (timeout early 2, jobsCancelled -606182790).  React Native's and the WebView drivers' finishes
-  wait on held timers, so they take the grace's route, as in the withheld step; on the WebView bridges the page
-  freezes about 60 s after HOME and the stop comes about a second later, so which finish comes first is not pinned.
+  without the grace (timeout early 2, jobsCancelled -606182790).  React Native's driver holds its timers in the
+  background, so the grace finishes first, as in the withheld step (graceFinishes 1).  On the WebView bridges the
+  stop's timeout, about 61 s after HOME, reached the page before it froze, and the driver's finish ran 2-6 ms after
+  it, as Flutter's does (MEASURED on Capacitor and Cordova, sweeps 20261216-110700 at FIX and 20261216-112434 on
+  WO-019's label: graceFinishes 0 on the fix).  The page freezes about a minute after HOME (WO-017), so that order is
+  a race, and graceFinishes is not pinned there.  At 712b14c the cancelled retry's stray timeout came after the
+  freeze, and the grace finished it (graceFinishes 1).
+
+  Swept on WO-019's points: FIX at 712b14c red where predicted, in all three steps (20261216-110700); WO-019's label
+  4.1.1-WO-019-2341777 PASS on all four bridges (20261216-112434), each step that stops early logging the SDK's
+  `- Keeping the config of` once; FIX at ff3757b, WO-019's merge, the same in the Android board (20261216-114433).
 
   Outside restricted-android: that scenario asserts status() 1 in every restricted step, so on FIX it read red until
   FIX moved to 712b14c (WO-015).  This one asserts no status and reads the same on either; configureOutcome and
@@ -276,7 +284,7 @@ steps:
       fetchReceived: 3
       fetchTally: "com.transistorsoft.fetchlab.early=2,com.transistorsoft.fetchlab.late=1"
       # One finish of early's stopped run, the driver's or the grace's, which keeps its config.  FIX at 712b14c: 2 and
-      # 2, the second for the cancelled retry's stray timeout (INFERRED from the withheld step's chain).
+      # 2, the second for the cancelled retry's stray timeout (MEASURED on all four, sweep 20261216-110700).
       fetchFinished: 1
       jobFinished: 1
       graceFinishes: any

@@ -9,13 +9,15 @@
    alarmsAtLift                     0                      expected 0            ok
    fetchTallyBeforeLift             com.transistorsoft.fetchlab.early=1 expected com.transistorsoft.fetchlab.early=1 ok
    fetchTallyAfterLift              com.transistorsoft.fetchlab.late=1 expected com.transistorsoft.fetchlab.late=1 ok
-   deliveredAfterLiftMs             25                     expected <2000        ok
+   deliveredAfterLiftMs             46                     expected <2000        ok
    fetchReceived                    2                      expected 2            ok
    fetchTally                       com.transistorsoft.fetchlab.early=1,com.transistorsoft.fetchlab.late=1 expected com.transistorsoft.fetchlab.early=1,com.transistorsoft.fetchlab.late=1 ok
    fetchFinished                    1                      expected 1            ok
    jobFinished                      1                      expected 1            ok
    fetchTimeouts                    0                      expected 0            ok
    jobStopped                       0                      expected 0            ok
+   driverTally                      fetch:com.transistorsoft.fetchlab.early=1,fetch:com.transistorsoft.fetchlab.late=1 expected fetch:com.transistorsoft.fetchlab.early=1,fetch:com.transistorsoft.fetchlab.late=1 ok
+   jobsCancelled                    -                      expected -            ok
    jobStops                         -606182790:app_called_jobFinished=1,999:onStartJob_returned_false=1 expected any          ok
    jobIds                           -1681913681,999        expected any          ok
    duplicateJobs                    0                      expected 0            ok

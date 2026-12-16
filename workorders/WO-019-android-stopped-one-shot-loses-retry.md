@@ -1,7 +1,7 @@
 ---
 id: WO-019
 title: On Android, a finish of a one-shot run that JobScheduler stopped ends the task's config, so Android's retry of it is cancelled as it starts and the app gets a timeout for a run it never received; WO-017's grace finish now does this to every stopped one-shot outside headless mode
-status: in-progress
+status: done
 created: 2026-12-15
 platforms: [android]
 submodules: [native/background-fetch]
@@ -306,10 +306,10 @@ Each of these is its own work order, if wanted:
 - [x] D1, D2 and D3 decided (Log, 2026-12-16)
 - [x] `testWO019…` red at `712b14c` where expected and green on the fix; `TSBackgroundFetchTest` passes whole; `./forge verify android` (red at `4520549`, whose main sources are `712b14c`'s: five red, two guards green; then 58 of 58, and 59 of 59; six mutants each killed: Log, 2026-12-16)
 - [x] Offline: the new pins read FIX's `20261215-155316` captures red and WO-016's `20261215-115855` captures green (Capacitor's frozen page aside, as predicted: Log, 2026-12-16)
-- [ ] Lab: `restricted-settle-android` PASS on all four bridges on variant `WO-019`, on Lab1 and Lab2; FIX (`712b14c`) red where predicted
-- [ ] Lab: point (c)'s step on Flutter, red at FIX and green on the fix
-- [ ] D3 (a), before 4.1.2 ships: the Android board (18 scenarios on four bridges, as FIX's on 2026-12-15) swept on the release candidate's label, green or each red explained in a work order
-- [ ] `CHANGELOG-Android.md` entry carries `(WO-019)`
+- [x] Lab: `restricted-settle-android` PASS on all four bridges on variant `WO-019`, on Lab1 and Lab2; FIX (`712b14c`) red where predicted (sweeps `20261216-112434` and `20261216-110700`: Log, 2026-12-16)
+- [x] Lab: point (c)'s step on Flutter, red at FIX and green on the fix (and on Capacitor and Cordova, whose drivers' finishes ran before the page froze: Log, 2026-12-16)
+- [x] D3 (a), before 4.1.2 ships: the Android board (18 scenarios on four bridges, as FIX's on 2026-12-15) swept on the release candidate's label, green or each red explained in a work order (FIX at `ff3757b`, `4.1.1-master-ff3757b`: sweep `20261216-114433`, PASS 72 of 72: Log, 2026-12-16)
+- [x] `CHANGELOG-Android.md` entry carries `(WO-019)` (`2341777`)
 - [x] Platform parity: iOS not affected, as cited (`ios/` unchanged at `4520549`, the cited lines re-read: Log, 2026-12-16)
 
 ## Log
@@ -366,3 +366,31 @@ Each of these is its own work order, if wanted:
     - `./labkit selftest`: PASS (282 checks, the slots selftest, the vendor check).
   - **The docs line,** checked on a site built offline (`UV_OFFLINE=1 ./forge docs site`): all six platforms' `BackgroundFetch` pages render it.
   - **Not done yet:** the commits (Chris sees each diff first), the `WO-019` label and variant, the sweeps, the merges.
+- 2026-12-16 — **Committed, swept, merged.** Chris approved the diffs: "Yes, commit all three, then merge after the sweep".
+  - **Commits:** native `2341777` on `fix/WO-019-android-stopped-one-shot-loses-retry` (the fix, the seven tests, the CHANGELOG entry); fetch-forge `4499c6c` (the pins, point (c)'s step, the `WO-019` variant, the Log above) and `fd280e3` (the docs line).
+  - **FIX at `712b14c`, sweep `20261216-110700`** (MEASURED; RN and Capacitor on Lab2, Flutter and Cordova on Lab1). Red on all four bridges, each mismatch one this order predicted:
+    - First step: React Native red on `fetchTimeouts` 2, `jobStopped` 2, `driverTally` `fetch:early=1,fetch:late=1,timeout:early=2` and `jobsCancelled` `-606182790`. The other three pass.
+    - Withheld step: all four red on those rows, and on `fetchFinished`, `jobFinished` and `graceFinishes` 2.
+    - **Point (c)'s step:** all four red. On Flutter, Capacitor and Cordova the driver's own `finish(taskId)` of the stop's timeout ended early's config, 2-5 ms after the timeout (`app=finish … timeout=true after_ms=0 outcome=ok`). Flutter's `graceFinishes` reads 0 and its `driverFinishes` `fetch:withheld=2,timeout:ok=2`. On the WebView bridges the stop's timeout reached the page before it froze; the cancelled retry's stray timeout came after, and the grace finished it (`graceFinishes` 1). React Native holds its timers, so the grace ended its config.
+    - So point (c) is not Flutter's alone: on three bridges the app's own finish, not the grace, ends the config at `712b14c`.
+    - The timing rows passed in every step (`fetchTallyBeforeLift`, `deliveredAfterLiftMs`, `historyBetweenMarks`, `jobsAtLift`): not WO-018's delay.
+    - The scenario's description said a WebView page freezes before the stop, about a second earlier. This sweep reads the other order, and the description now says so; `graceFinishes` stays unpinned there, a race.
+  - **The fix: label `4.1.1-WO-019-2341777`** (AAR sha256 `b0541c7e…`), **sweep `20261216-112434`** (MEASURED; the same devices): **PASS on all four bridges**, in all three steps.
+    - Each driver gets early's retry, one timeout, and nothing is cancelled.
+    - Every step that stops early logs `- Keeping the config of` once (React Native's first step and every withheld and point (c) step), and no step logs `- No config for`. Each run.json reads native `2341777`, dirty no.
+    - Point (c)'s step: the driver's finish kept the config on Flutter, Capacitor and Cordova, 3-6 ms after the timeout (`graceFinishes` 0); the grace kept it on React Native, 5.006 s after (`graceFinishes` 1).
+  - **Merged, locally; nothing pushed.**
+    - Native master `ff3757b` merges `2341777` (`--no-ff`; its tree is `2341777`'s).
+    - fetch-forge master `f06132a` merges this branch, and `ac69e56` bumps the native pointer, `4520549` to `ff3757b`.
+  - **FIX moves to `ff3757b`** (`4.1.1-master-ff3757b`, FIX.yaml's note).
+    - Its AAR is byte-identical to `4.1.1-WO-019-2341777`'s (`b0541c7e…`).
+    - Its Simulator slice is byte-identical to `712b14c`'s (`sha256_sim` `149e24ad…`; beyond `android/`, `712b14c..ff3757b` changes only `CHANGELOG-Android.md`), so FIX's iOS captures stand.
+    - `712b14c`'s AAR rebuilt here reads `c9dc93a6…`, FIX.yaml's figure from another worktree: the build is reproducible.
+  - **D3 (a)'s board on FIX at `ff3757b`: sweep `20261216-114433`, PASS 72 of 72** (MEASURED; Lab1 and Lab2, `--build all`, 72 min).
+    - It ran the 18 Android scenarios on four bridges, as FIX's `20261215-155316` did, with `restricted-settle-android` at its new pins and point (c)'s step. The other 28 cells are iOS scenarios, n/a.
+    - Every run.json it wrote (136 steps) reads native `ff3757b`, dirty no. The bridges ran at this branch's pins, each clean: React Native `1085f46`, Capacitor `5bef295`, Cordova `ecfe0e7`, Flutter `1d2543f`.
+    - `restricted-settle-android` reads as on WO-019's label. `- Keeping the config of` appears once in each of the nine steps that stop early, and `- No config for` in no step of the board. Point (c)'s step: the driver's finish kept the config on Flutter (5 ms after the stop), Capacitor and Cordova (3 ms); the grace kept it on React Native (5.003 s).
+    - Elsewhere the tracked summaries changed only in measured timings, each inside its bound, and in `bootBroadcasts`, which is not pinned.
+    - Capacitor master is now `01c0be2`, and fetch-forge master pins it; this branch pins `5bef295`. `01c0be2` changes one line of `src/index.ts`, inside `scheduleTask()`'s branch for a delay that is not a number (`delay === NaN` becomes `Number.isNaN(delay)`). The lab's 25 `scheduleTask` hooks all pass an integer, so no step here reaches it (PROVEN from the diff and the scenarios; not swept at `01c0be2`).
+  - **Status `done`:** every Verification box is ticked. 4.1.2's release is Chris's (WO-015's "After 4.1.2" box); its swept label is `4.1.1-master-ff3757b` (AAR sha256 `b0541c7e…`).
+  - Raw evidence: `labs/baselines/2026-12-16-WO-019/` (gitignored; README and manifest): both sweeps' full captures, their logs, the JUnit XML, the mutant runs and the offline re-scores. The board's 136 steps and its logs are in `board-20261216-114433/` and `sweeps/sweep-20261216-114433/` there.

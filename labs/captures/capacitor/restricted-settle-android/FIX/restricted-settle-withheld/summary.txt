@@ -9,15 +9,18 @@
    alarmsAtLift                     0                      expected 0            ok
    fetchTallyBeforeLift             com.transistorsoft.fetchlab.early=1 expected com.transistorsoft.fetchlab.early=1 ok
    fetchTallyAfterLift              com.transistorsoft.fetchlab.early=1,com.transistorsoft.fetchlab.late=1 expected com.transistorsoft.fetchlab.early=1,com.transistorsoft.fetchlab.late=1 ok
-   deliveredAfterLiftMs             40                     expected <2000        ok
+   deliveredAfterLiftMs             22                     expected <2000        ok
    fetchReceived                    3                      expected 3            ok
    fetchTally                       com.transistorsoft.fetchlab.early=2,com.transistorsoft.fetchlab.late=1 expected com.transistorsoft.fetchlab.early=2,com.transistorsoft.fetchlab.late=1 ok
-   fetchFinished                    2                      expected 0            MISMATCH
-   jobFinished                      2                      expected 1            MISMATCH
-   fetchTimeouts                    2                      expected 1            MISMATCH
-   jobStopped                       2                      expected 1            MISMATCH
-   jobStops                         -606182790:canceled=1,-606182790:constraints=1,999:onStartJob_returned_false=1 expected any          ok
-   jobIds                           -1681913681,999        expected any          ok
+   fetchFinished                    1                      expected 1            ok
+   jobFinished                      1                      expected 1            ok
+   graceFinishes                    1                      expected 1            ok
+   fetchTimeouts                    1                      expected 1            ok
+   jobStopped                       1                      expected 1            ok
+   driverTally                      fetch:com.transistorsoft.fetchlab.early=2,fetch:com.transistorsoft.fetchlab.late=1,timeout:com.transistorsoft.fetchlab.early=1 expected fetch:com.transistorsoft.fetchlab.early=2,fetch:com.transistorsoft.fetchlab.late=1,timeout:com.transistorsoft.fetchlab.early=1 ok
+   jobsCancelled                    -                      expected -            ok
+   jobStops                         -606182790:constraints=1,999:onStartJob_returned_false=1 expected any          ok
+   jobIds                           -1681913681,-606182790,999 expected any          ok
    duplicateJobs                    0                      expected 0            ok
    headlessEvents.fetch             0                      expected 0            ok
    configDropped                    -                      expected -            ok
@@ -25,4 +28,4 @@
    apiAssertions                    ok                     expected ok           ok
    eventAssertions                  ok                     expected ok           ok
    actionsDone                      ok                     expected ok           ok
-   => FAIL
+   => PASS

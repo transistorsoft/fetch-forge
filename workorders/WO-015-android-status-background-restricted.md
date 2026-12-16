@@ -401,7 +401,7 @@ supersedes: []
 - [x] Native: tests (a) to (c) kill the surviving mutants D, E and H (Log, 2026-12-15, "Test gaps"): (a) restricted at `@Config(sdk = 28)` answers DENIED (D); (b) one instance follows a lift and a second restriction (H); (c) no `ActivityManager` answers AVAILABLE (E). `./forge verify android` green, and the mutant table re-run (at `712b14c`: Log, 2026-12-15, "FIX moves to `712b14c`")
 - [x] `restricted-status-android` red on PRE-WO-015 (`4.1.1-master-399765c`) and green on FIX `4.1.1-master-712b14c` (sweeps `20261215-154731` and `-155052`; `20261215-155316`)
 - [x] Clean on FIX at `712b14c`: `restricted-android` and the Android suite PASS (`--timeout 1500`; every run.json `dirty: no`): sweep `20261215-155316`
-- [ ] `restricted-settle-android` on FIX at `712b14c`: FAIL on all four in the same sweep, from WO-017's grace finish, not this order (Log, 2026-12-15, "FIX moves to `712b14c`"). Ticked when the step is re-pinned or the SDK changes (WO-019)
+- [x] `restricted-settle-android` on FIX at `712b14c`: FAIL on all four in the same sweep, from WO-017's grace finish, not this order (Log, 2026-12-15, "FIX moves to `712b14c`"). Ticked when the step is re-pinned or the SDK changes (WO-019). WO-019 did both: on FIX at `ff3757b`, its merge, PASS on all four bridges in all three steps (sweep `20261216-114433`, the Android board: Log, 2026-12-16)
 - [x] Before 4.1.2 ships, every `configure()` example on Cordova's pages catches the rejection, merged: the Cordova README's, docforge's `src/static/cordova/examples.md` and `db/BackgroundFetch.configure.yaml`, WO-017's README example and docforge's `android-webview-freeze.md` partial (Log, 2026-12-15, "FIX moves to `712b14c`"), and the sites left for D6 (Log, 2026-12-15, "Test gaps"): the five calls that `db/BackgroundFetch.finish.yaml`, `BackgroundFetchConfig.minimumFetchInterval.yaml`, `AbstractConfig.stopOnTerminate.yaml` (two pages) and `TaskConfig.taskId.yaml` render there. All caught: on the built site, Cordova's pages show 10 `configure()` calls, each with its catch (Log, 2026-12-16)
 - [ ] After 4.1.2: Central's `maven-metadata.xml` lists it; `dependencyInsight` in a `4.1.+` consumer reads `4.1.+ -> 4.1.2`; Central's AAR sha256 equals the swept label's
 - [ ] #583 replied to, with the drafted reply revised to what the lab measured and to D4's reach
@@ -794,3 +794,12 @@ supersedes: []
   - The Verification box for `restricted-settle-android` is ticked by WO-019's sweep, and the "After 4.1.2" box's swept label is that sweep's, not `4.1.1-master-712b14c`.
   - **Types:** this order's JSDoc (`types/background-fetch` `057cce1`, merged in `47135c2`) is unreleased; npm's latest is 1.0.1 (checked 2026-12-16). It names tsbackgroundfetch 4.1.2, so types 1.0.2 ships with 4.1.2, not before.
   - The #583 reply still holds: it says "once 4.1.2 is published" and names no date.
+- 2026-12-16 — **The Android board is green on FIX at `ff3757b`, WO-019's merge** (WO-019's D3 (a); WO-019's Log, 2026-12-16, "Committed, swept, merged").
+  - FIX moved from `712b14c` to native master `ff3757b` (FIX.yaml's note). `712b14c..ff3757b` adds this order's tests (`ac4af86`, merged in `4520549`) and WO-019's fix (`2341777`); outside `android/` it changes only `CHANGELOG-Android.md`.
+  - **Sweep `20261216-114433`** ran the 18 Android scenarios on four bridges, as `20261215-155316` did, on Lab1 and Lab2: **PASS 72 of 72** (MEASURED). Every run.json reads native `ff3757b`, dirty no.
+    - `restricted-status-android` and `restricted-android` pass on all four.
+    - `restricted-settle-android` passes on all four, in all three steps, at WO-019's pins. Its box is ticked.
+  - **The "After 4.1.2" box's swept label is `4.1.1-master-ff3757b`,** AAR sha256 `b0541c7e7cf16c8a067fea33492261a6244d2f23b01f08cb5c98a6d299ba9ca2`.
+    - The AAR carries no version string: none in its `AndroidManifest.xml` or `classes.jar`, and its entries are dated 1980 (MEASURED).
+    - So a 4.1.2 built from `ff3757b`'s `android/` with the same toolchain should read the same; the version bump changes only `android/versioning/` (INFERRED).
+  - Still open here: that box (Chris's release) and the #583 reply. Status stays `verify`.
