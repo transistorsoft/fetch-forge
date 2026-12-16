@@ -1,6 +1,6 @@
 """The fetch pack (WO-002): every place background-fetch differs from the vendored bg-forge harness, in ONE module.
 
-The harness beside this file is bg-forge's, vendored byte-identical (labs/VENDORED.md, D1: commit 23f448c42).  It
+The harness beside this file is bg-forge's, vendored byte-identical (labs/VENDORED.md, D1: commit 76f6536ac).  It
 carries background-geolocation names at known seams.  Nothing here edits a vendored file, and each override names the
 vendored line it stands in for (`SEAM`).
 
@@ -40,7 +40,7 @@ import time
 
 HARNESS = os.path.dirname(os.path.realpath(__file__))   # real paths throughout: Python gives a script its realpath
 LABS = os.path.dirname(HARNESS)
-UPSTREAM = "bg-forge 23f448c42"
+UPSTREAM = "bg-forge 76f6536ac"     # (WO-015) VENDORED.md's commit, whose lines the seams cite (it read 23f448c42)
 ENV_FLAG = "FETCH_LABKIT_PACK"
 ENV_REPORT = "FETCH_PACK_REPORT"       # a file: every patched module appends one JSON line (the selftest's proof)
 
@@ -101,7 +101,8 @@ SUITE = ["termination-calibration", "api-smoke", "events-fetch-android",
          "restart-foreground-android",                       # (WO-007's lab guard, 2026-11-13)
          "ios-fetch-sim", "ios-timeout-sim", "ios-task-sim",
          "ios-registration", "api-smoke-ios", "ios-stop-start",   # (WO-002 phase 2a) iOS's, n/a on Android
-         "stop-scope", "stop-scope-ios"]                     # (WO-013's lab guard, 2026-11-17; each n/a on the other OS)
+         "stop-scope", "stop-scope-ios",                     # (WO-013's lab guard, 2026-11-17; each n/a on the other OS)
+         "restricted-status-android"]                        # (WO-015's lab guard, 2026-12-15; n/a on iOS)
 LISTS = {}
 
 OVERRIDES = []                                      # (symbol, kind, seam, why) — the Phase B cut list
@@ -709,8 +710,9 @@ def _register(m):
     # early metrics: a step that may end on its evidence still does.  Added in place (WO-191: register's hook).
     _extend(m.IMPLICIT, "configureOutcome", "ok")
     _extend(m.IMPLICIT, "foreignLines", 0)
-    # (WO-015) configureStatus reads the same lines (the status= of each configure() that resolved), so it is early too.
-    for name in ("configureOutcome", "foreignLines", "configureStatus"):
+    # (WO-015) configureStatus and configureRejection read the same lines (the status= of each configure() that
+    # resolved, the message= of each that rejected), so they are early too.  Neither is implicit.
+    for name in ("configureOutcome", "foreignLines", "configureStatus", "configureRejection"):
         if name in m.EARLY_METRICS:
             raise PackError("vendored labkit.EARLY_METRICS already has `%s` — reconcile fetch_pack.py with it" % name)
         m.EARLY_METRICS.add(name)
@@ -1042,12 +1044,13 @@ seam("labkit.METRICS", "extend", "labkit.py:3445-3451 (the registry: no override
      "fetch's metrics: SDK-line counts, fetchTally, jobIds, jobsRegistered, configureOutcome; (Tier 1) jobStops, "
      "jobsCancelled, React Native HeadlessTask counts, driverEvents/driverTally/driverFinishes, appProcesses, timing "
      "metrics; (phase 2a) the iOS legacy-fetch, custom-task, registration and request metrics; (WO-007) restartOrder; "
-     "(WO-015) configureStatus, appOpAtLaunch, restrictionGate, jobsAtLift, alarmsAtLift, historyBetweenMarks, "
-     "deliveredBeforeLift, deliveredAfterLiftMs; (WO-002) fetchTallyBeforeLift, fetchTallyAfterLift; (WO-017) "
-     "graceFinishes (an SDK-line count), pageLifecycle, pageFreezeMs, pageAtDelivery, driverLatencyMs, runMs")
+     "(WO-015) configureStatus, configureRejection, appOpAtLaunch, restrictionGate, jobsAtLift, alarmsAtLift, "
+     "historyBetweenMarks, deliveredBeforeLift, deliveredAfterLiftMs; (WO-002) fetchTallyBeforeLift, "
+     "fetchTallyAfterLift; (WO-017) graceFinishes (an SDK-line count), pageLifecycle, pageFreezeMs, pageAtDelivery, "
+     "driverLatencyMs, runMs")
 seam("labkit.IMPLICIT / EARLY_METRICS", "hook", "labkit.py:4548, :4571",
      "adds `configureOutcome: ok` and `foreignLines: 0` to every step that expects anything, both early (whole-log) "
-     "metrics, in place")
+     "metrics, in place; (WO-015) configureStatus and configureRejection early too, neither implicit")
 seam("labkit.EVIDENCE", "hook", "labkit.py:4916",
      "not complete while a configure() the driver made is unsettled")
 seam("labkit.CAPTURE_EXTRAS", "hook", "run.py:610-623 (end_capture_log)",
@@ -1068,9 +1071,10 @@ seam("labkit.scenario", "wrap", "labkit.py:2795-2830 (top-level keys reach steps
 
 # ---------------------------------------------------------------------------------------------------- metrics
 
-# Android SDK lines (native/background-fetch 5de5242; android/ is the same at 399765c, FIX's pin since 2026-11-12;
-# unchanged from 71718f9).  Counted in the window, as every vendored metric is, from the app under test's own
-# processes (Capture.sdk).
+# Android SDK lines (native/background-fetch 5de5242; android/ is the same at 399765c, FIX's pin 2026-11-12 to
+# 2026-12-15; unchanged from 71718f9).  (WO-015) At 712b14c, FIX's pin since, each string is the same and as often, on
+# a later line; onStopJob's goes on with the taskId (WO-016), which `%- onStopJob%` still matches.  Counted in the
+# window, as every vendored metric is, from the app under test's own processes (Capture.sdk).
 SDK_COUNTS = {
     "fetchReceived": ("%- Background Fetch event received: %", "BackgroundFetch.java:225"),
     "fetchFinished": ("%- finish: %", "BackgroundFetch.java:196"),
@@ -1714,6 +1718,17 @@ def _fetch_metrics(m):
         made = [c.norm[l] for l in c.lines if m.line_pid(l) in own and m.TAG + " app=configure " in c.norm[l]]
         return ",".join(c.field(n, "status", "?") for n in made if c.field(n, "outcome") == "ok") or "-"
 
+    def configureRejection(c):
+        """(WO-015) What each configure() the driver made rejected with: `<source>=<message>` from the driver's
+        `app=configure source=<s> outcome=rejected ms=<ms> message=<m>` (the message %-encoded, one token), in log
+        order: `boot=1`, Cordova's configure() rejecting a restricted app's status; '-' when none rejected.
+        configureOutcome says that one rejected, configureStatus what a resolved one answered.  Whole log, own
+        processes, as configureStatus; early."""
+        own = _own_pids(m, c)
+        made = [c.norm[l] for l in c.lines if m.line_pid(l) in own and m.TAG + " app=configure " in c.norm[l]]
+        return ",".join("%s=%s" % (c.field(n, "source"), c.field(n, "message")) for n in made
+                        if c.field(n, "outcome") == "rejected") or "-"
+
     def restriction_record(c):
         try:
             with open(os.path.join(c.path, RESTRICTION)) as f:
@@ -1958,9 +1973,9 @@ def _fetch_metrics(m):
     for fn in (fetchTally, jobIds, jobsRegistered, configureOutcome, jobsAtForceStop, bootBroadcasts, foreignLines,
                jobStops, jobsCancelled, rnHeadlessErrors, headlessNoTask, driverEvents, driverTally, driverFinishes,
                appProcesses, fetchTimeoutSkewMs, headlessLatencyMs, lifecycleTally, restartOrder,
-               configureStatus, appOpAtLaunch, restrictionGate, jobsAtLift, alarmsAtLift, historyBetweenMarks,
-               deliveredBeforeLift, deliveredAfterLiftMs, fetchTallyBeforeLift, fetchTallyAfterLift,
-               pageLifecycle, pageFreezeMs, pageAtDelivery, driverLatencyMs, runMs):
+               configureStatus, configureRejection, appOpAtLaunch, restrictionGate, jobsAtLift, alarmsAtLift,
+               historyBetweenMarks, deliveredBeforeLift, deliveredAfterLiftMs, fetchTallyBeforeLift,
+               fetchTallyAfterLift, pageLifecycle, pageFreezeMs, pageAtDelivery, driverLatencyMs, runMs):
         _extend(m.METRICS, fn.__name__, fn)
 
 

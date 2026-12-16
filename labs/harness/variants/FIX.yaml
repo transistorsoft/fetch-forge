@@ -1,24 +1,40 @@
 name: FIX
-description: everything under test, fixed — the native master and each bridge's own checkout
+description: everything under test, fixed — native master at the commit pinned below, and each bridge's own checkout
 # (WO-002, 2026-11-05) The first slice's variant.  Read by the vendored labkit.variant() (labkit.py:3061; bg-forge
-# 23f448c42), whose schema this follows: `native` a label published to labs/m2 and labs/xcframeworks, `native_source`
+# 76f6536ac), whose schema this follows: `native` a label published to labs/m2 and labs/xcframeworks, `native_source`
 # the full commit it was built from, `plugin` the checkout each platform builds.
 #
-# native: com.transistorsoft:tsbackgroundfetch:4.1.1-master-399765c in labs/m2, published by
-#   labs/harness/publish_native_fetch.sh from a detached worktree of native/background-fetch at origin/master
-#   399765cc8 ("chore: TSBackgroundFetch 4.2.1 (url + checksum)", the 4.2.1 release, which carries WO-004's fix);
+# native: com.transistorsoft:tsbackgroundfetch:4.1.1-master-712b14c in labs/m2, published by
+#   labs/harness/publish_native_fetch.sh from a detached worktree of native/background-fetch at 712b14ca3, native
+#   master's merge of WO-017 ("Merge branch 'fix/WO-017-android-webview-freeze'", over WO-016's merge ab954a5);
 #   android/versioning/tsbackgroundfetch.properties still reads VERSION_NAME=4.1.1, so the label is
-#   4.1.1-<branch>-<commit>.  The commit is in labs/m2/.provenance/4.1.1-master-399765c.txt (dirty: no), which run.py's
+#   4.1.1-<branch>-<commit>.  The commit is in labs/m2/.provenance/4.1.1-master-712b14c.txt (dirty: no), which run.py's
 #   native_source() reads into every capture's run.json.  `./labkit setup` rebuilds the label from
 #   native_source.android when labs/m2 lacks it (labs/m2 is gitignored; fetch_pack._native_android, labkit.NATIVE's
 #   Android slot).
 # (WO-004, 2026-11-12) Moved from 5de5242 (4.2.0, label 4.1.1-master-5de5242), where ios-stop-start's `stopped` was red.
 #   android/ is the same at both commits and the AAR is byte-identical (sha256 74b20be4…), so FIX's Android captures,
 #   swept on 5de5242's label, were not re-swept; only react-native iOS was, on both channels.
-# native_source.ios: (WO-002 phase 2) the same commit, its Simulator slice in labs/xcframeworks/4.1.1-master-399765c,
+# (WO-015, 2026-12-15) Moved from 399765c (4.2.1, label 4.1.1-master-399765c, released 4.1.1's AAR), where every
+#   restricted step's status() answered 2, to native master 712b14c, at Chris's word (WO-015's Log, 2026-12-15).
+#   android/ carries WO-015 (3638115: status() answers STATUS_DENIED for a background-restricted app), WO-016
+#   (511dbb1) and WO-017 (668cd09: the SDK finishes a run its app left open 5 s after the timeout).  ios/,
+#   versioning/, TSBackgroundFetch.podspec and Package.swift are the same at both commits (beyond android/,
+#   399765c..712b14c changes only CHANGELOG-Android.md, the Android example app's MainActivity.kt and
+#   scripts/publish-ios.sh, the release script, which the lab's iOS build does not run).  712b14c's android/ tree is
+#   668cd09's (be90f75), and its AAR is byte-identical to 4.1.1-WO-017-668cd09's (sha256
+#   c9dc93a6a685248629dc8c581850f11b06c2c162ff5edffbb57ee5f3d57e3ac0; WO-017's label, read in the happy-jang-cf90ed
+#   worktree's labs/m2).  Android re-swept in 20261215-155316 (the SUITE, restricted-android, restricted-settle-android
+#   and webview-freeze-android, on Lab1 and Lab2): green but for restricted-settle-android, red on all four bridges from
+#   WO-017's grace finish, not WO-015 (that scenario's description).  iOS not re-swept (WO-015 D4): the Simulator slice
+#   built from 712b14c is byte-identical to 399765c's (sha256_sim 149e24ad3710bcee…, in both labels' provenance;
+#   399765c's read in the npm-github-actions-setup-771f26 worktree's labs/xcframeworks).  FIX captures of scenarios
+#   that sweep does not run (Flutter's restricted-soak-android, for one) were recorded on 399765c, as their run.json
+#   says.
+# native_source.ios: (WO-002 phase 2) the same commit, its Simulator slice in labs/xcframeworks/4.1.1-master-712b14c,
 #   built and published by labs/harness/publish_native_fetch_ios.sh (fetch_pack._native_ios).  The label keeps
-#   Android's version: versioning/TSBackgroundFetch.properties at 399765c reads 4.2.1 (4201), which the provenance
-#   records as marketing/build, and which the plugin podspecs' `~> 4.2` needs (D6).
+#   Android's version: versioning/TSBackgroundFetch.properties at 712b14c reads 4.2.1 (4201), as at 399765c, which the
+#   provenance records as marketing/build, and which the plugin podspecs' `~> 4.2` needs (D6).
 # plugin: `worktree`, which each platform's lab.yaml maps to its own checkout; react-native maps it to `default`,
 #   i.e. default_checkout {repo}/react-native/background-fetch (build.sh stages a copy of it).  run.json records the
 #   checkout's commit and dirty flag as plugin_source.  MEASURED with the react-native checkout on branch
@@ -26,8 +42,8 @@ description: everything under test, fixed — the native master and each bridge'
 #   75d3ed0..2acdc21 touches only CHANGELOG.md, the podspec, ios/Package.swift, the deleted iOS xcframework and
 #   package.json `swiftpmConfig` (read only by RN's Apple SwiftPM scripts): the Android plugin built is 4.4.2's
 #   either way, but a checkout at the parent's pin records plugin 75d3ed0 in run.json, not 2acdc21.
-native: 4.1.1-master-399765c
+native: 4.1.1-master-712b14c
 native_source:
-  android: 399765cc89f03ccaec19464ea87f47c3f3d66f4d
-  ios: 399765cc89f03ccaec19464ea87f47c3f3d66f4d
+  android: 712b14ca3c4290fece446841add79d3485ca7d84
+  ios: 712b14ca3c4290fece446841add79d3485ca7d84
 plugin: worktree

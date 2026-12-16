@@ -13,7 +13,7 @@
    graceFinishes                    0                      expected 0            ok
    fetchFinished                    1                      expected 1            ok
    jobFinished                      1                      expected 1            ok
-   runMs                            1011                   expected <5000        ok
+   runMs                            1019                   expected <5000        ok
    jobStops                         -1567544727:app_called_jobFinished=1,999:onStartJob_returned_false=1 expected -1567544727:app_called_jobFinished=1,999:onStartJob_returned_false=1 ok
    jobStopped                       0                      expected 0            ok
    duplicateJobs                    0                      expected 0            ok

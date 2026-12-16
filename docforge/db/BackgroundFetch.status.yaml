@@ -53,7 +53,7 @@ examples:
         @unknown default: break
         }
       kotlin: |-
-        // STATUS_DENIED (1) when the user has restricted the app's background activity (Android 9+).
+        // tsbackgroundfetch 4.1.2+: STATUS_DENIED (1) when the user has restricted the app's background activity (Android 9+).
         val status = BackgroundFetch.getInstance(context).status()
         when (status) {
             BackgroundFetch.STATUS_AVAILABLE -> Log.d(TAG, "Background fetch available")

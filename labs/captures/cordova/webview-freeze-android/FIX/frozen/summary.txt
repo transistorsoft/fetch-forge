@@ -7,14 +7,14 @@
    pageFreezeMs                     60002                  expected <62000       ok
    pageAtDelivery                   frozen=1               expected frozen=1     ok
    driverEvents                     fetch=1,timeout=1      expected fetch=1,timeout=1 ok
-   driverLatencyMs                  2                      expected <1000        ok
+   driverLatencyMs                  3                      expected <1000        ok
    driverFinishes                   -                      expected -            ok
    fetchTimeouts                    1                      expected 1            ok
-   graceFinishes                    0                      expected 1            MISMATCH
-   fetchFinished                    0                      expected 1            MISMATCH
-   jobFinished                      0                      expected 1            MISMATCH
-   runMs                            open                   expected <67000       MISMATCH
-   jobStops                         999:onStartJob_returned_false=1 expected -1567544727:app_called_jobFinished=1,999:onStartJob_returned_false=1 MISMATCH
+   graceFinishes                    1                      expected 1            ok
+   fetchFinished                    1                      expected 1            ok
+   jobFinished                      1                      expected 1            ok
+   runMs                            65023                  expected <67000       ok
+   jobStops                         -1567544727:app_called_jobFinished=1,999:onStartJob_returned_false=1 expected -1567544727:app_called_jobFinished=1,999:onStartJob_returned_false=1 ok
    jobStopped                       0                      expected 0            ok
    duplicateJobs                    0                      expected 0            ok
    headlessEvents.fetch             0                      expected 0            ok
@@ -24,4 +24,4 @@
    apiAssertions                    ok                     expected ok           ok
    eventAssertions                  ok                     expected ok           ok
    actionsDone                      ok                     expected ok           ok
-   => FAIL
+   => PASS

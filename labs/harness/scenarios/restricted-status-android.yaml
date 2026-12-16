@@ -1,0 +1,89 @@
+name: restricted-status-android
+description: >
+  (WO-015's lab guard, 2026-12-15) What status(), start() and configure() answer for a background-restricted app, in
+  the default sweep.  Since WO-015 the SDK's status() answers STATUS_DENIED (1) while
+  ActivityManager.isBackgroundRestricted() is true (BackgroundFetch.status(), 3638115, in native master since
+  8ed5369), React Native's and Capacitor's configure() answer the SDK's status as Flutter's does (82dbc77, 6396f9d),
+  every bridge's start() and status() pass it through, and Cordova's configure() rejects any status but 2
+  (src/typescript/index.ts:90-100).  Before WO-015 every one of them answered STATUS_AVAILABLE (2).
+
+  Why a scenario of its own: restricted-android proves these answers too, and that no fetch event fires while the app
+  is restricted and its uid idle, but its cells take about 480 s (MEASURED 478.2 to 481.4 s, its eight FIX and WO-015
+  cells of 2026-12-14), more than sweep.py's default `--timeout 300` per run, so it stays outside the SUITE (run it
+  with `--timeout 1500`).  This one keeps only the answers, with the app on screen: two steps, 57 to 59 s a cell
+  (MEASURED: the RESULT lines of its eight PRE-WO-015 and FIX cells, 2026-12-15).  The foreground matters: React
+  Native pauses JS timers in the background (MEASURED: its restricted-android restricted-task capture at WO-015 logs
+  no tick after the `background` mark, the other bridges' 15), and the `at_s` slot below is the driver's own timer.
+
+  THE STEPS (each configure()s at boot with restricted-periodic's config, no events declared):
+    * control — not restricted: status() and start() answer 2, configure() resolved 2.
+    * restricted — `backgroundRestricted: true` from before the launch: status#0 and start#1 answer 1 and configure()
+      resolved 1; on Cordova it rejected with 1 (configureRejection `boot=1`, configureStatus `-`).  Then the lift,
+      2 s after start#1, and in the slot 8 s after the first batch status#2 and start#3 answer 2: the SDK reads the
+      restriction when asked (BackgroundFetch.java:221-229 at 712b14c), not once at configure().
+  jobsRegistered `999` in both: configure() registers the fetch job, Cordova's too when its JS rejects (MEASURED in
+  restricted-android's restricted-periodic, WO-015), and start() registers the same job again (MEASURED in
+  api-smoke's logs).
+
+  The slot's timing.  The lift starts when the host sees start#1's `app=api` line: 61 to 365 ms after it, beyond
+  delay_s (MEASURED, the 106 actions in labs/captures that wait on one api hook), and it takes 98 to 179 ms, its two
+  reads, the `lift-begin` mark and the read-back `allow` (MEASURED, restricted-android's 32 lifts).  So the
+  restriction is gone by about 2.5 s after start#1 at worst, inside the 6 s labkit budgets for it (delay_s 2 + 2 ×
+  READBACK_S).  The first batch ends right after start#1 (`app=anchor`), so the slot comes 2 s after that budget.
+  After the lift, status() already answered 2 at the first tick after its mark, 0.4 to 2.7 s later, and 1 at the last
+  tick before it (MEASURED: restricted-android at WO-015, the nine lifts a tick follows, Capacitor, Cordova and
+  Flutter).  The window, settle 10 + after 22, holds the slot (12 + 8 + 4 s) and the lift (12 + 6 + 4 s).
+
+  MEASURED on PRE-WO-015 (released 4.1.1's native, 399765c), sweeps 20261215-154731 (Capacitor, Cordova, Flutter) and
+  -155052 (React Native): control green; `restricted` red on status#0 and start#1 (2, not 1) and configureStatus
+  (`2`, not `1`), and on Cordova configureOutcome `ok`, configureStatus `2` and configureRejection `-`; every other
+  row green, status#2 and start#3 among them, as predicted.  On FIX (712b14c), sweep 20261215-155316: both steps
+  green on all four.  The slot ran 0 to 14 ms late in those eight restricted cells.
+platforms: [react-native, capacitor, flutter, cordova]
+not_applicable:
+  ios: "2026-12-15 — the background restriction is Android's: the app-op RUN_ANY_IN_BACKGROUND, read by
+    ActivityManager.isBackgroundRestricted(); iOS's status() reads Background App Refresh (WO-015)."
+measure_from: launch
+steps:
+  - name: control
+    settle: 10
+    after: 10
+    config: {minimumFetchInterval: 15, stopOnTerminate: true, enableHeadless: false, startOnBoot: false}
+    hooks:
+      - api: status
+        returns: {$: {type: number, equals: 2}}
+      - api: start
+        returns: {$: {type: number, equals: 2}}
+    expect:
+      crashes: 0
+      configureStatus: "2"
+      appOpAtLaunch: allow
+      jobsRegistered: "999"
+
+  - name: restricted
+    backgroundRestricted: true
+    settle: 10
+    after: 22
+    config: {minimumFetchInterval: 15, stopOnTerminate: true, enableHeadless: false, startOnBoot: false}
+    hooks:
+      - api: status
+        returns: {$: {type: number, equals: 1}}
+      - api: start
+        returns: {$: {type: number, equals: 1}}
+      # After the lift: the slot 8 s after the first batch, 2 s past the lift's budget (above).
+      - api: status
+        at_s: 8
+        returns: {$: {type: number, equals: 2}}
+      - api: start
+        at_s: 8
+        returns: {$: {type: number, equals: 2}}
+    actions:
+      - {after: {api: "start#1"}, delay_s: 2, backgroundRestricted: false}
+    expect:
+      crashes: 0
+      configureStatus: "1"
+      appOpAtLaunch: ignore
+      restrictionGate: any
+      jobsRegistered: "999"
+    platform_expect:
+      cordova: {configureOutcome: "boot=rejected", configureStatus: "-", configureRejection: "boot=1"}

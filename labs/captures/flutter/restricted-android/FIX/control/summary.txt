@@ -9,7 +9,7 @@
    duplicateJobs                    0                      expected 0            ok
    fetchTally                       com.transistorsoft.fetchlab.task=1,flutter_background_fetch=1 expected any          ok
    headlessEvents.fetch             0                      expected 0            ok
-   bootBroadcasts                   -                      expected any          ok
+   bootBroadcasts                   BOOT_COMPLETED=1       expected any          ok
    driverTally                      fetch:com.transistorsoft.fetchlab.task=1,fetch:flutter_background_fetch=1 expected fetch:com.transistorsoft.fetchlab.task=1,fetch:flutter_background_fetch=1 ok
    configDropped                    -                      expected -            ok
    configureOutcome                 ok                     expected ok           ok

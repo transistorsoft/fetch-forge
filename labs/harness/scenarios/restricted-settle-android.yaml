@@ -36,8 +36,8 @@ description: >
   deliveredAfterLiftMs reads early's run, not late's (late's own, 19-24 ms, is read from the log).  The SDK's own 60 s timer
   (BGTask MAX_TIME) is not cancelled by that stop, so the driver gets a second timeout for the same run, 60.0 s after
   its delivery (fetchTimeouts 2, MEASURED at 399765c; WO-002's Log).  (WO-016) The fix cancels that timer at the stop:
-  React Native's row pins the fix's fetchTimeouts 1, so FIX (399765c) reads red there, 2, until FIX's native carries
-  WO-016.  React Native's finish rows are recorded.
+  React Native's row pins the fix's fetchTimeouts 1, so FIX read red there at 399765c, 2.  At 712b14c, with WO-016,
+  it reads 2 again, for another reason (WO-017's grace finish: below).  React Native's finish rows are recorded.
 
   Deliveries are counted from the SDK's line (`- Background Fetch event received: <taskId>`), by taskId, split at the
   lift's mark (fetchTallyBeforeLift, fetchTallyAfterLift), not from the driver's.  Android freezes a cached app about
@@ -67,14 +67,26 @@ description: >
   delivery).  On WO-016's fix the stop cancels it (fetchTimeouts 1), and early's retry, delivered at the lift, releases
   the stopped run, whose completion handler logs `- jobFinished` (jobFinished 1; JobScheduler drops that call as
   stale).  No finish runs, so that line is the release's (MEASURED on all four, sweep 20261215-115855).  The step pins
-  the fix's values: FIX reads red on fetchTimeouts (2) and jobFinished (0) until FIX's native carries WO-016.  The
+  the fix's values: FIX read red on fetchTimeouts (2) and jobFinished (0) at 399765c.  The
   retry's and late's own timers fall 60 s after the lift, past the window.  The step needs early delivered before the
   uid idles: in 20261215-115855 JobScheduler started it on Capacitor and Cordova 54.8-54.9 s after the `background`
   mark, not 31.4-32.4 s, 5 s before the stop (why is NOT CHECKED; WO-016's Log).  WO-017's D2 (a) has the SDK finish a
   run nobody finished 5 s after its timeout: on a native label that carries it, this step's finish rows change.
 
-  Outside restricted-android: that scenario asserts status() 1 in every restricted step, so it reads red until
-  tsbackgroundfetch 4.1.2 (WO-015).  This one asserts no status and reads the same on either; configureOutcome and
+  (WO-015, 2026-12-15) FIX carries WO-016 and WO-017 since 4.1.1-master-712b14c and reads red here on all four
+  bridges (sweep 20261215-155316): this step's fetchFinished 2, jobFinished 2, fetchTimeouts 2 and jobStopped 2, and
+  React Native's first step's fetchTimeouts 2 and jobStopped 2.  Not only the finish rows: the grace finish, 5 s after
+  the stop's timeout, is finish(taskId) (BGTask.java:145-147 at 712b14c), which ends early, a one-shot, with its
+  config (BackgroundFetch.java:199-215).  At the lift Android runs early's held job again: the SDK logs it received,
+  finds no config and cancels the job (`- cancel taskId=`, BackgroundFetch.java:284-289), and JobScheduler's stop for
+  that cancel (stopReason 1) hands the driver a second timeout, for a run it never got, and a second grace finish 5 s
+  later (MEASURED, each bridge's logcat).  The driver never gets the retry, which WO-016's label delivered to Flutter's,
+  React Native's and Cordova's drivers (sweep 20261215-115855).  The tally rows still pass: they count the SDK's line,
+  which onFetch logs before doFetch reads the config.  Not re-pinned: WO-019 (draft) proposes the SDK change (WO-015's
+  Log, 2026-12-15, "FIX moves to `712b14c`").
+
+  Outside restricted-android: that scenario asserts status() 1 in every restricted step, so on FIX it read red until
+  FIX moved to 712b14c (WO-015).  This one asserts no status and reads the same on either; configureOutcome and
   configureStatus are recorded (Cordova's configure() rejects for a restricted app from WO-015's fix on).  Each of its
   two steps is three times as long as theirs, about 160 s.  Not in the SUITE.
 platforms: [react-native, capacitor, flutter, cordova]
@@ -137,7 +149,8 @@ steps:
         fetchTally: "com.transistorsoft.fetchlab.early=2,com.transistorsoft.fetchlab.late=1"
         fetchFinished: any
         jobFinished: any
-        # (WO-016) The fix's: the stop's timeout alone.  FIX (399765c) reads 2: the run's own timer times it out again.
+        # (WO-016) The fix's: the stop's timeout alone.  FIX read 2 at 399765c, the run's own timer timing it out
+        # again, and reads 2 at 712b14c, from the SDK's cancel of early's retry (the description).
         fetchTimeouts: 1
         jobStopped: 1
       # Late comes after the freeze and reaches the SDK and the plugin, not the driver's JS, so only early finishes.
@@ -183,9 +196,11 @@ steps:
       fetchReceived: 3
       fetchTally: "com.transistorsoft.fetchlab.early=2,com.transistorsoft.fetchlab.late=1"
       fetchFinished: 0
-      # (WO-016) The release of early's stopped run when its retry arrives: no finish runs.  FIX (399765c): 0.
+      # (WO-016) The release of early's stopped run when its retry arrives: no finish runs.  FIX at 399765c: 0; at
+      # 712b14c: 2, one per grace finish, and fetchFinished 2 with them (the description).
       jobFinished: 1
-      # (WO-016) The stop's timeout alone.  FIX (399765c): 2, early's own timer about 32 s after the stop.
+      # (WO-016) The stop's timeout alone.  FIX at 399765c: 2, early's own timer about 32 s after the stop; at 712b14c:
+      # 2, from the SDK's cancel of early's retry at the lift (the description).
       fetchTimeouts: 1
       jobStopped: 1
       jobStops: any

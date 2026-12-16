@@ -1616,6 +1616,49 @@ def test_restriction(tmp):
     check("WO015 configureStatus: '-' when configure() rejected (Cordova's on a restricted app, once fixed)",
           labkit.METRICS["configureStatus"](c), "-")
     check("WO015 configureStatus is early, as configureOutcome", "configureStatus" in labkit.EARLY_METRICS, True)
+    # (WO-015) configureRejection: what each rejected configure() rejected with, `<source>=<message>`.  Cordova's lines
+    # as its driver logs them (the LAB tag itself, cordova/restricted-android/WO-015's captures), React Native's through
+    # ReactNativeJS (the "rejected" capture above).
+    cordova = [L(1.06, "I", "LAB     ", 200, "point=appCreate pid=200 process=p headless=- background=- adapter=false "
+                                             "tasks=cordova-background-fetch current=null"),
+               L(1.21, "I", "LAB     ", 200, "app=config json={}")]
+    arm_rejected = L(1.22, "I", "LAB     ", 200, "app=configure source=event-arm outcome=rejected ms=4 message=1")
+    check("WO015 configureRejection: a rejected event-arm configure() is `event-arm=1`", (
+        labkit.METRICS["configureRejection"](c), labkit.METRICS["configureRejection"](capture(
+            "rejected-event-arm", base[:2] + cordova + [
+                L(1.215, "I", "LAB     ", 200, "app=configure source=boot outcome=skipped reason=event-arm"),
+                arm_rejected] + end))),
+        ("event-arm=1", "event-arm=1"))
+    c = capture("rejected-boot", base[:2] + cordova + [
+        L(1.22, "I", "LAB     ", 200, "app=configure source=boot outcome=rejected ms=6 message=1")] + end)
+    check("WO015 configureRejection: a rejected boot configure() is `boot=1`; configureOutcome `boot=rejected`, "
+          "configureStatus '-'",
+          [labkit.METRICS[n](c) for n in ("configureRejection", "configureOutcome", "configureStatus")],
+          ["boot=1", "boot=rejected", "-"])
+    c = capture("rejected-twice", base[:2] + cordova + [
+        arm_rejected,
+        L(5.0, "I", "ActivityManager", 669, "Start proc 201:p/u0a297 for next-top-activity {p/.Main}"),
+        L(5.06, "I", "LAB     ", 201, "point=appCreate pid=201 process=p headless=- background=- adapter=false "
+                                      "tasks=cordova-background-fetch current=null"),
+        L(5.2, "I", "LAB     ", 201, "app=configure source=boot outcome=rejected ms=7 message=Error%3A%20no")] + end)
+    check("WO015 configureRejection: two rejections, each its own, comma-joined in log order (not sorted); the "
+          "message %-encoded as the driver logs it", labkit.METRICS["configureRejection"](c),
+          "event-arm=1,boot=Error%3A%20no")
+    check("WO015 configureRejection: '-' when every configure() resolved (or none was made)",
+          (labkit.METRICS["configureRejection"](capture("resolved", base + end)),
+           labkit.METRICS["configureRejection"](capture("none-made", base[:4] + end))), ("-", "-"))
+    c = capture("rejected-foreign", base + [
+        L(3.0, "I", "ActivityManager", 669, "Start proc 300:q/u0a9 for next-top-activity {q/.Main}"),
+        L(3.06, "I", "LAB     ", 300, "point=appCreate pid=300 process=q headless=- background=- adapter=false "
+                                      "tasks=cordova-background-fetch current=null"),
+        L(3.2, "I", "LAB     ", 300, "app=configure source=boot outcome=rejected ms=6 message=1")] + end)
+    check("WO015 configureRejection: another app's rejected configure() is not the app's",
+          labkit.METRICS["configureRejection"](c), "-")
+    check("WO015 configureRejection: registered and early, as configureStatus, and not implicit",
+          ("configureRejection" in labkit.METRICS, "configureRejection" in labkit.EARLY_METRICS,
+           "configureRejection" in labkit.IMPLICIT), (True, True, False))
+    check("WO015 restricted-status-android, WO-015's lab guard, is in the suite",
+          "restricted-status-android" in fetch_pack.SUITE, True)
     settle = base[:6] + [
         L(2.0, "I", "LAB     ", 999, "point=host i=0 action=background via=home uid=u0a297 procstate=LAST bg_ms=900 "
                                      "idle=no sent_ms=1000 done_ms=2000 mark_ms=2001"),

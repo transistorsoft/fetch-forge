@@ -5,6 +5,11 @@
 ```javascript
 import BackgroundFetch from "cordova-plugin-background-fetch";
 
+// configure() rejects with the status when it is not STATUS_AVAILABLE: on iOS when
+// Background App Refresh is off or restricted, and on Android 9+ when the user has
+// restricted the app's background activity (from tsbackgroundfetch 4.1.2).  Android
+// still schedules the periodic fetch.  Catch the rejection so the code after
+// configure() still runs.
 const status = await BackgroundFetch.configure(
   {
     minimumFetchInterval: 15, // minutes
@@ -20,7 +25,10 @@ const status = await BackgroundFetch.configure(
     console.log("[BackgroundFetch] TIMEOUT:", taskId);
     BackgroundFetch.finish(taskId);
   }
-);
+).catch(function (status) {
+  console.warn("[BackgroundFetch] configure() rejected, status:", status);
+  return status;
+});
 console.log("[BackgroundFetch] configure status:", status);
 ```
 
@@ -58,7 +66,9 @@ BackgroundFetch.configure(
   function (taskId) {
     BackgroundFetch.finish(taskId);
   }
-);
+).catch(function (status) {
+  console.warn("[BackgroundFetch] configure() rejected, status:", status);
+});
 ```
 
 ## Headless Task (Android)

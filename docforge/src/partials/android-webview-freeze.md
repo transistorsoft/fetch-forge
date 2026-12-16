@@ -19,6 +19,8 @@ BackgroundFetch.configure({minimumFetchInterval: 15}, async (taskId) => {
 }, (taskId) => {
   // Finish at once: anything after an await waits for the user to open the app.
   BackgroundFetch.finish(taskId);
+}).catch((reason) => {
+  console.warn('[BackgroundFetch] configure() rejected:', reason);
 });
 ```
 
