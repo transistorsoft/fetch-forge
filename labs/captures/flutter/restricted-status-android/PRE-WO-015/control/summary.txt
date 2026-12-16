@@ -1,0 +1,9 @@
+   crashes                          0                      expected 0            ok
+   configureStatus                  2                      expected 2            ok
+   appOpAtLaunch                    allow                  expected allow        ok
+   jobsRegistered                   999                    expected 999          ok
+   configDropped                    -                      expected -            ok
+   configureOutcome                 ok                     expected ok           ok
+   foreignLines                     0                      expected 0            ok
+   apiAssertions                    ok                     expected ok           ok
+   => PASS

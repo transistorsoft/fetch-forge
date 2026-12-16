@@ -14,9 +14,9 @@ section do not: see [Pinning](#pinning) below. This file covers only where fetch
 
 `labs/harness/{labkit,backends,run,sweep,summarize,devices,lab_devices,lab_setup,inventory}.py`,
 `slots_selftest.js`, `avd/`, `lab-publish.init.gradle`, and `labs/platforms/_shared/{labapi,labevents,logo}.js`.
-They are copied **byte-identical** from bg-forge commit `23f448c42` (decision D1; bg-forge WO-191 grew the
-seams this lab had worked around). They are never edited here. A change goes into bg-forge first, and the file
-is then re-vendored.
+They are copied **byte-identical** from bg-forge commit `76f6536ac` (decision D1; bg-forge WO-191 grew the
+seams this lab had worked around, and WO-192 a variant's `channel:`). They are never edited here. A change goes
+into bg-forge first, and the file is then re-vendored.
 [`VENDORED.md`](VENDORED.md) lists every file with its sha256, and `./labkit vendor-check` re-extracts
 each one from bg-forge to compare.
 
@@ -85,7 +85,7 @@ What it changes:
 | Headless names | `fetch` and `timeout` (`fetch_pack.HEADLESS_NAMES`, labkit's `HEADLESS_NAMES` hook). A lab driver logs `LAB point=headless event=fetch` for a HeadlessEvent with `timeout: false`, and `event=timeout` otherwise: fetch's HeadlessEvent has no name |
 | Implicit expectations | Every step that expects anything also expects `configureOutcome: ok` and `foreignLines: 0` (below). Both are early metrics, so a step can still end on its evidence |
 | Platforms | `labs/platforms/<name>/`: a `lab.yaml`, a `build.sh <label> <plugin>` and an `app/` (bg-forge's shape). `react-native`: Android, and iOS on CocoaPods and SwiftPM. `capacitor` (2026-11-12): Android, Tier 1 (every Android scenario; the shared ones are bridge-neutral, conformance stays in `api-smoke`). (2026-11-13) and iOS on CocoaPods and SwiftPM, on the Simulator: every iOS scenario (a host generated from @capacitor/cli's template; its driver pauses its native polling while hidden on iOS, or the app is never suspended). Flutter and Cordova follow (WO-002) |
-| Suite | `sweep.SUITE`: the first slice (`termination-calibration`, `api-smoke`, `events-fetch-android`), then Tier 1 on react-native Android (`api-constants`, `events-initial-ignored`, `events-duplicate`, `events-task-android`, `events-timeout-sdk`, `stop-on-terminate`, `headless-kill`, `headless-activity-destroyed`) and the measurement `recreate-foreground-android` (WO-002, suspected defect 10), then WO-007's lab guard `restart-foreground-android` (an app that restarts itself); then iOS's (`ios-fetch-sim`, `ios-timeout-sim`, `ios-task-sim`, `ios-registration`, `api-smoke-ios`, and Tier 2's `ios-stop-start`); then WO-013's lab guard `stop-scope` (Android) and `stop-scope-ios` (Simulator), each n/a on the other OS |
+| Suite | `sweep.SUITE`: the first slice (`termination-calibration`, `api-smoke`, `events-fetch-android`), then Tier 1 on react-native Android (`api-constants`, `events-initial-ignored`, `events-duplicate`, `events-task-android`, `events-timeout-sdk`, `stop-on-terminate`, `headless-kill`, `headless-activity-destroyed`) and the measurement `recreate-foreground-android` (WO-002, suspected defect 10), then WO-007's lab guard `restart-foreground-android` (an app that restarts itself); then iOS's (`ios-fetch-sim`, `ios-timeout-sim`, `ios-task-sim`, `ios-registration`, `api-smoke-ios`, and Tier 2's `ios-stop-start`); then WO-013's lab guard `stop-scope` (Android) and `stop-scope-ios` (Simulator), each n/a on the other OS; then WO-015's lab guard `restricted-status-android` (Android, n/a on iOS) |
 | Setup / doctor | The fetch submodules, `capacitor/background-fetch`, the `tsbackgroundfetch` pin through `publish_native_fetch.sh`. The iOS pin is not built yet, so `./labkit setup` without `--os android` stops at the iOS native step even when doctor counts it as a to-do |
 
 **What a fetch lab driver logs, beyond bg-forge's protocol.** `LAB app=config json=<config>` before
@@ -178,7 +178,12 @@ A user can restrict an app's background activity (Settings' "Restricted" battery
 app-op `RUN_ANY_IN_BACKGROUND` (`ignore`), which `ActivityManager.isBackgroundRestricted()` reads, and holds the
 app's jobs and alarms while its uid is idle. `restricted-android` proves no fetch event fires then, and what
 `status()` answers; `restricted-soak-android` is its 106-minute soak on the natural schedule, recorded once;
-`restricted-settle-android` (WO-002) watches the first minute after HOME, before the uid idles. None is in the SUITE.
+`restricted-settle-android` (WO-002) watches the first minute after HOME, before the uid idles. None of these three
+is in the SUITE. A `restricted-android` cell takes about 480 s and a `restricted-settle-android` cell about 327 s,
+more than sweep's default `--timeout 300` per run, so sweep them with `--timeout 1500` and `--timeout 900`.
+WO-015's guard in the SUITE is `restricted-status-android`: what `status()`, `start()` and `configure()` answer for
+a restricted app on screen, and what `status()` and `start()` answer once the restriction is lifted. A cell takes
+about a minute.
 
 ```yaml
 steps:
@@ -226,6 +231,7 @@ for a job that was not due yet.
 | Metric | Reads |
 |---|---|
 | `configureStatus` | the `status=` each configure() resolved, from the driver's `app=configure … outcome=ok status=<n>` (`2`; `-` when it rejected). Early, as `configureOutcome` |
+| `configureRejection` | what each configure() that rejected rejected with, `<source>=<message>` from the driver's `app=configure … outcome=rejected … message=<m>` (Cordova's on a restricted app: `boot=1`, `event-arm=1`); `-` when none rejected. Early, as `configureOutcome` |
 | `appOpAtLaunch` | `RUN_ANY_IN_BACKGROUND` as set and read back before the launch: `ignore` or `allow` (`restriction.txt`) |
 | `restrictionGate` | the preconditions read before a restricted launch, `<flag>=<value>,…,allowlisted=no`; `-` on an unrestricted step |
 | `jobsAtLift`, `alarmsAtLift` | the lift mark's `held=` and `alarms=`; `no-lift` without one |

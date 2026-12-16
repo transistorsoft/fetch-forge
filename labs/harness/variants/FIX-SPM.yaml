@@ -5,9 +5,11 @@ description: FIX, with the iOS apps getting TSBackgroundFetch through Swift Pack
 # build.channels runs it (the ios: blocks of react-native, capacitor, flutter and cordova; cordova's FIX build is
 # SwiftPM too, its one channel); every other view is n/a (WO-192 D1).  Each SwiftPM build resolves the plugin's own Package.swift requirement against a mirror of the label's iOS
 # package (each host's build.sh).  Captures are keyed by variant name, so FIX-SPM has its own board rows.
-native: 4.1.1-master-399765c
+# (WO-015, 2026-12-15) Moved from 399765c with FIX, to the same label: FIX.yaml's (WO-015, 2026-12-15) note says why,
+#   and what was re-swept.
+native: 4.1.1-master-712b14c
 native_source:
-  android: 399765cc89f03ccaec19464ea87f47c3f3d66f4d
-  ios: 399765cc89f03ccaec19464ea87f47c3f3d66f4d
+  android: 712b14ca3c4290fece446841add79d3485ca7d84
+  ios: 712b14ca3c4290fece446841add79d3485ca7d84
 plugin: worktree
 channel: spm

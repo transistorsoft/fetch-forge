@@ -9,7 +9,7 @@
    duplicateJobs                    0                      expected 0            ok
    fetchTally                       capacitor-background-fetch=1,com.transistorsoft.fetchlab.task=1 expected any          ok
    headlessEvents.fetch             0                      expected 0            ok
-   bootBroadcasts                   -                      expected any          ok
+   bootBroadcasts                   BOOT_COMPLETED=1       expected any          ok
    driverTally                      fetch:capacitor-background-fetch=1,fetch:com.transistorsoft.fetchlab.task=1 expected fetch:capacitor-background-fetch=1,fetch:com.transistorsoft.fetchlab.task=1 ok
    configDropped                    -                      expected -            ok
    configureOutcome                 ok                     expected ok           ok

@@ -53,11 +53,21 @@ description: >
     * restricted-foreground — restricted, the app on screen: an active uid is not restricted (AppStateTrackerImpl.java:
       1171-1173), so control's two deliveries both come.  status() 1.
 
-  PREDICTED at the current pins (WO-015, D5 a): the no-fire, held and after-lift rows green on all four bridges; red:
-  status() (2, not 1) in every restricted step; configureStatus `2` on React Native, Capacitor and Flutter; on Cordova,
-  configureOutcome `ok` and configureStatus `2` where its platform_expect says the configure() a restricted app makes
-  is rejected (Cordova's configure() rejects unless status() is 2: src/typescript/index.ts).  On the fix all green.
-  Outside the SUITE until it is green on the fix (WO-015's Verification).
+  MEASURED at the 2026-12-14 pins, FIX's native 399765c with the bridges before WO-015, in sweep 20261214-161415
+  (WO-015, D5 a; FIX's captures here until 2026-12-15, in git at b110f57): the no-fire, held and after-lift rows green
+  on all four bridges; red: status() (2, not 1) in every restricted step; configureStatus `2` on React Native,
+  Capacitor and Flutter; on Cordova, configureOutcome `ok` and configureStatus `2` where its platform_expect says the
+  configure() a restricted app makes is rejected (Cordova's configure() rejects unless status() is 2:
+  src/typescript/index.ts).  On the fix all green: the WO-015 variant, 32 of 32 steps (sweep 20261214-192743).
+  (2026-12-15) Cordova's rows also read configureRejection, what its configure() rejected with (`event-arm=1`,
+  `boot=1`: MEASURED in the WO-015 captures), so a rejection for any other reason is red.  FIX carries the fix since
+  4.1.1-master-712b14c, and its captures here are 712b14c's: PASS on all four bridges, 32 of 32 steps (sweep
+  20261215-155316).
+
+  Outside the SUITE: a cell takes about 480 s (MEASURED 478.2 to 481.4 s, the FIX and WO-015 captures of 2026-12-14;
+  476 to 480 s by the RESULT lines of FIX's sweep 20261215-155316), more than sweep.py's default `--timeout 300` per
+  run, so sweep it with `--timeout 1500`.  WO-015's guard in the default sweep is restricted-status-android
+  (2026-12-15): status(), start() and configure()'s answers alone, in the foreground.
 
   React Native pauses JS timers while the app is in the background, and the driver's finish() is a 1000 ms
   setTimeout (finishDelayMs): MEASURED no finish for a backgrounded delivery within the window (2026-12-14).  So a
@@ -215,7 +225,7 @@ steps:
       headlessEvents.fetch: 0
       bootBroadcasts: any
     platform_expect:
-      cordova: {configureOutcome: "event-arm=rejected", configureStatus: "-"}
+      cordova: {configureOutcome: "event-arm=rejected", configureStatus: "-", configureRejection: "event-arm=1"}
 
   - name: restricted-alarm
     backgroundRestricted: true
@@ -256,7 +266,7 @@ steps:
       headlessEvents.fetch: 0
       bootBroadcasts: any
     platform_expect:
-      cordova: {configureOutcome: "event-arm=rejected", configureStatus: "-"}
+      cordova: {configureOutcome: "event-arm=rejected", configureStatus: "-", configureRejection: "event-arm=1"}
 
   - name: restricted-periodic
     backgroundRestricted: true
@@ -291,7 +301,7 @@ steps:
       headlessEvents.fetch: 0
       bootBroadcasts: any
     platform_expect:
-      cordova: {configureOutcome: "boot=rejected", configureStatus: "-"}
+      cordova: {configureOutcome: "boot=rejected", configureStatus: "-", configureRejection: "boot=1"}
 
   - name: restricted-headless
     backgroundRestricted: true
@@ -328,7 +338,7 @@ steps:
       jobIds: "999"
       bootBroadcasts: any
     platform_expect:
-      cordova: {configureOutcome: "boot=rejected", configureStatus: "-"}
+      cordova: {configureOutcome: "boot=rejected", configureStatus: "-", configureRejection: "boot=1"}
 
   - name: restricted-foreground
     backgroundRestricted: true
@@ -367,4 +377,4 @@ steps:
       capacitor: {driverTally: "fetch:capacitor-background-fetch=1,fetch:com.transistorsoft.fetchlab.task=1"}
       flutter: {driverTally: "fetch:com.transistorsoft.fetchlab.task=1,fetch:flutter_background_fetch=1"}
       cordova: {driverTally: "fetch:com.transistorsoft.fetchlab.task=1,fetch:cordova-background-fetch=1",
-                configureOutcome: "event-arm=rejected", configureStatus: "-"}
+                configureOutcome: "event-arm=rejected", configureStatus: "-", configureRejection: "event-arm=1"}

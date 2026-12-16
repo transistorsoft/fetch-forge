@@ -1,18 +1,24 @@
 name: WO-015
 description: FIX with native at WO-015's fix — tsbackgroundfetch from fix/WO-015-android-status-background-restricted (Android only)
-# (WO-015) The variant the fix is proved on: native/background-fetch at the fix commit instead of 399765c, and each
-# bridge's own checkout, React Native's and Capacitor's on their fix/WO-015-android-status-background-restricted
-# branches (configure() resolves the SDK's status).  Android only: the fix touches BackgroundFetch.java alone, and a
-# sweep runs it with --os android.
+# (WO-015) The variant the fix was proved on: native/background-fetch at the fix commit instead of 399765c, and each
+# bridge's own checkout, which in the clean sweep below was each bridge's WO-015 commit: React Native 82dbc77 and
+# Capacitor 6396f9d (configure() resolves the SDK's status), Cordova 99b85eb, Flutter 856809b, all four since merged
+# into their masters.  Android only: the fix's SDK change is BackgroundFetch.java's, and a sweep ran it with
+# --os android.
 # native: 4.1.1-WO-015-3638115, published by labs/harness/publish_native_fetch.sh from a detached worktree of
 #   native/background-fetch at the fix commit 3638115 (labs/m2/.provenance: dirty no), as WO-004's was.
 #   fetch_pack._native_android rebuilds it from native_source.android when labs/m2 lacks it and the commit is
-#   reachable.  fix/WO-015-android-status-background-restricted is not on origin yet: until it is pushed, only the
-#   native clone that made it has 3638115 (WO-015 Log).  Its AAR is byte-identical (sha256 61565831a) to
-#   4.1.1-WO-015-r2-dirty, the uncommitted build swept green in 20261214-182056 and 20261214-183733; r2's classes
-#   are r1's (4.1.1-WO-015-dirty, swept in 20261214-163123 and 20261214-165603) with other line tables (WO-015 Log).
+#   reachable: 3638115 is on origin through native master's merge of it, 8ed5369.  Its AAR is byte-identical (sha256
+#   61565831a) to 4.1.1-WO-015-r2-dirty, the uncommitted build swept green in 20261214-182056 and 20261214-183733;
+#   r2's classes are r1's (4.1.1-WO-015-dirty, swept in 20261214-163123 and 20261214-165603) with other line tables
+#   (WO-015 Log).  The label itself, clean, swept green in 20261214-192743: restricted-android PASS on all four
+#   bridges, 32 of 32 steps, native and plugin `dirty: no` in every run.json (WO-015 Log).
 # plugin: `worktree`, as FIX: each bridge's own checkout, its commit and dirty flag in run.json's plugin_source.
+# retired: FIX carries the fix since it moved to 712b14c, native master's merge of WO-017 (FIX.yaml's (WO-015,
+#   2026-12-15) note), and PRE-WO-015 is the guard's "before" arm.  Kept so its captures still re-score; run.py and
+#   sweep.py refuse it.
 native: 4.1.1-WO-015-3638115
 native_source:
   android: 363811559666800e8feeacab00505a5d71ef84ce
 plugin: worktree
+retired: "2026-12-15 — FIX carries 3638115 since 4.1.1-master-712b14c"
