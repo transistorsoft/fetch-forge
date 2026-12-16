@@ -19,6 +19,19 @@
 
 ## iOS Setup
 
+### CocoaPods
+
+cordova-ios 8 builds the plugin with Swift Package Manager, which gets every TSBackgroundFetch release from GitHub:
+skip this step. On cordova-ios 7 and older, CocoaPods stays on TSBackgroundFetch 4.2.1, the last version on
+CocoaPods trunk: move to cordova-ios 8 for later versions.
+
+In a Capacitor app that uses CocoaPods (it has an `ios/App/Podfile`), add Transistor Software's specs repo and
+CocoaPods trunk at the top of `ios/App/Podfile`:
+
+{{> ios-podfile-specs-source.md}}
+
+Then run `npx cap sync ios`.
+
 ### Background Modes
 
 {{> ios-background-modes.md}}

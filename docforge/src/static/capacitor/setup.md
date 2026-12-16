@@ -21,6 +21,16 @@
 
 ## iOS Setup
 
+### CocoaPods
+
+Skip this step if your iOS project uses Swift Package Manager, the default for new apps since Capacitor 8. If it
+uses CocoaPods (it has an `ios/App/Podfile`), add Transistor Software's specs repo and CocoaPods trunk at the top
+of `ios/App/Podfile`:
+
+{{> ios-podfile-specs-source.md}}
+
+Then run `npx cap sync ios`, which runs `pod install`.
+
 ### Background Modes
 
 {{> ios-background-modes.md}}
