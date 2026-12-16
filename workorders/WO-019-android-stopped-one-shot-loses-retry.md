@@ -1,7 +1,7 @@
 ---
 id: WO-019
 title: On Android, a finish of a one-shot run that JobScheduler stopped ends the task's config, so Android's retry of it is cancelled as it starts and the app gets a timeout for a run it never received; WO-017's grace finish now does this to every stopped one-shot outside headless mode
-status: draft
+status: approved
 created: 2026-12-15
 platforms: [android]
 submodules: [native/background-fetch]
@@ -205,6 +205,11 @@ Other routes into the branch:
 - **(b) ships a known regression** to those apps until 4.1.3. A one-shot stopped and left unfinished for 5 s loses the retry that 4.1.1 delivered. Every stopped one-shot's cancelled retry hands its app a timeout with no fetch, as at 4.1.1.
 - **(c) takes a release branch** cut from `ab954a5` (native master with WO-016, before WO-017), as WO-015's D7 foresaw when WO-017 merged. `ab954a5`'s AAR equals WO-016's label's, which WO-016's sweep measured, but WO-015's FIX sweep now covers `712b14c` (WO-015 Log, "FIX moves to `712b14c`"). (c) also holds back WO-017: the SDK's end to a run that a frozen page holds open, with JobScheduler's wake lock (`BGTask.java:133-137`).
 
+**Decided** by Chris, 2026-12-16 ("Approve as recommended", to "Approve WO-019 as recommended, holding 4.1.2 for it?"):
+- D1 (a): every finish keeps a stopped one-shot's config until its retry is delivered (Change 1).
+- D2 (a): `doFetch`'s no-config branch finishes the run it was handed, then cancels the job (Change 2).
+- D3 (a): 4.1.2 waits for this. It then ships from native master with this change and WO-015's tests, after the Android board is swept again on it (Verification). D3 had no recommendation here; the question put to Chris named (a).
+
 **The anchor `WO-019`:**
 - `// (WO-019)` at each change;
 - tests named `testWO019…`;
@@ -298,11 +303,12 @@ Each of these is its own work order, if wanted:
 
 ## Verification
 
-- [ ] D1, D2 and D3 decided
+- [x] D1, D2 and D3 decided (Log, 2026-12-16)
 - [ ] `testWO019…` red at `712b14c` where expected and green on the fix; `TSBackgroundFetchTest` passes whole; `./forge verify android`
 - [ ] Offline: the new pins read FIX's `20261215-155316` captures red and WO-016's `20261215-115855` captures green
 - [ ] Lab: `restricted-settle-android` PASS on all four bridges on variant `WO-019`, on Lab1 and Lab2; FIX (`712b14c`) red where predicted
 - [ ] Lab: point (c)'s step on Flutter, red at FIX and green on the fix
+- [ ] D3 (a), before 4.1.2 ships: the Android board (18 scenarios on four bridges, as FIX's on 2026-12-15) swept on the release candidate's label, green or each red explained in a work order
 - [ ] `CHANGELOG-Android.md` entry carries `(WO-019)`
 - [ ] Platform parity: iOS not affected, as cited
 
@@ -319,3 +325,9 @@ Each of these is its own work order, if wanted:
   - **Not re-read:** AOSP. WO-016's citations stand, and both sweeps measured what they say.
   - **Not done:** nothing run on a device; no branch, no code, no scenario changed.
 - 2026-12-16 — **The captures' paths point at their copies** in `labs/baselines/2026-12-15-WO-015-test-gaps/` (Citations), after `gallant-williamson-a66920` was deleted. The quoted lines are unchanged.
+- 2026-12-16 — **Approved by Chris** ("Approve as recommended", to "Approve WO-019 as recommended, holding 4.1.2 for it?"), with the recommended decisions:
+  - D1 (a): Change 1, every finish keeps a stopped one-shot's config until its retry is delivered;
+  - D2 (a): Change 2, `doFetch`'s no-config branch finishes the run before it cancels the job;
+  - D3 (a): 4.1.2 waits for this, then ships from native master with it and WO-015's tests, after the Android board is swept again on it (Verification, a new box). D3 had no recommendation here; the WO-015 session recommended (a), and the question named it.
+
+  WO-015's D7, 4.1.2 from `712b14c`, no longer holds, and WO-015's Log says so. Status `approved`. No branch yet.

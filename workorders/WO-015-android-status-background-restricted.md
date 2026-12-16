@@ -790,3 +790,7 @@ supersedes: []
     - React Native's and Capacitor's examples pages (`src/static/react-native/examples.md`, `src/static/capacitor/examples.md`) each call `configure()` twice without a catch.
     - `scheduleTask()`'s promise is not caught in the `ts` examples of `db/TaskConfig.taskId.yaml` (one of the five) and `db/BackgroundFetch.scheduleTask.yaml` (both). On iOS each plugin rejects it when the OS refuses the task (at fetch-forge's pins, `RNBackgroundFetch.mm:121`, Capacitor's `BackgroundFetchPlugin.swift:119`, `CDVBackgroundFetch.m:131`), and Cordova's `call()` adds its no-op catch only when a callback is passed (`src/typescript/index.ts:33-35`).
     - This order's box covers `configure()` on Cordova's pages only.
+- 2026-12-16 — **4.1.2 waits for WO-019** (its D3 (a); Chris: "Approve as recommended", to "Approve WO-019 as recommended, holding 4.1.2 for it?"). D7's 4.1.2 from `712b14c` no longer holds: 4.1.2 ships from native master with WO-019 and this order's tests, after the Android board is swept again on it.
+  - The Verification box for `restricted-settle-android` is ticked by WO-019's sweep, and the "After 4.1.2" box's swept label is that sweep's, not `4.1.1-master-712b14c`.
+  - **Types:** this order's JSDoc (`types/background-fetch` `057cce1`, merged in `47135c2`) is unreleased; npm's latest is 1.0.1 (checked 2026-12-16). It names tsbackgroundfetch 4.1.2, so types 1.0.2 ships with 4.1.2, not before.
+  - The #583 reply still holds: it says "once 4.1.2 is published" and names no date.
