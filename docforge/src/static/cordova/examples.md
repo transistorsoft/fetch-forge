@@ -45,6 +45,8 @@ BackgroundFetch.scheduleTask({
   periodic: false,
   forceAlarmManager: true,
   requiredNetworkType: BackgroundFetch.NETWORK_TYPE_ANY,
+}).catch(function (reason) {
+  console.warn("[BackgroundFetch] scheduleTask() rejected:", reason);
 });
 ```
 
@@ -124,7 +126,7 @@ public class BackgroundFetchHeadlessTask implements HeadlessTask {
 ## Checking Status
 
 ```javascript
-var status = await BackgroundFetch.status;
+var status = await BackgroundFetch.status();
 
 switch (status) {
   case BackgroundFetch.STATUS_AVAILABLE:

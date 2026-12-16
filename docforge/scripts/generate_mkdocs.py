@@ -167,6 +167,12 @@ def _expand_includes(text: str) -> str:
 # Populated by generate() before any rendering occurs.
 KNOWN_ENTRY_IDS: set[str] = set()
 
+# Entry id → the platform ids whose pages omit that entry: an entry's `exclude_platforms`
+# key, for a member a plugin's API doesn't have (Cordova and Capacitor have no
+# registerHeadlessTask). Populated by generate(); on those platforms, links to the entry
+# become inline code instead of broken links.
+EXCLUDED_PLATFORMS: dict[str, set[str]] = {}
+
 # Per native language (swift/kotlin): the set of page ids that actually have native
 # content. Used to downgrade cross-references to omitted pages (Android-only types not
 # shown in Swift, or entries whose native content isn't authored yet) into inline code
@@ -194,6 +200,9 @@ def _convert_links(text: str, platform_id: str, current_page_id: str = "") -> st
                 display = member
             # If no matching DB entry exists, render as inline code instead of a broken link
             if target not in KNOWN_ENTRY_IDS:
+                return f"`{display}`"
+            # An entry this platform's pages omit has no section to link to
+            if platform_id in EXCLUDED_PLATFORMS.get(target, ()):
                 return f"`{display}`"
             # Find page that contains this class
             page_id = next(
@@ -271,7 +280,8 @@ def _member_section(entry: dict, code_lang: str, code_label: str, platform_id: s
     """Render one API member as a ## Markdown section.
 
     On native (Swift/Kotlin) pages, members without a signature for that language are
-    skipped entirely (returns "") — never falling back to TypeScript."""
+    skipped entirely (returns "") — never falling back to TypeScript. A member whose
+    `exclude_platforms` names this platform is skipped too."""
     eid   = entry["id"]
     name  = eid.split(".", 1)[-1] if "." in eid else eid
     kind  = entry.get("kind", "property")
@@ -281,6 +291,10 @@ def _member_section(entry: dict, code_lang: str, code_label: str, platform_id: s
 
     # Native pages only show entries that actually have native signatures.
     if native and not sigs.get(code_lang):
+        return ""
+
+    # A member this platform's API doesn't have.
+    if platform_id in EXCLUDED_PLATFORMS.get(eid, ()):
         return ""
 
     # Use platform-specific description if available, fall back to shared description
@@ -634,9 +648,17 @@ def generate():
 
     # ── Build set of known entry IDs for link validation ────────────
     KNOWN_ENTRY_IDS.clear()
+    EXCLUDED_PLATFORMS.clear()
     for cls_entries in entries_by_class.values():
         for entry in cls_entries:
             KNOWN_ENTRY_IDS.add(entry["id"])
+            excluded = set(entry.get("exclude_platforms") or [])
+            unknown = excluded - PLATFORM_BY_ID.keys()
+            if unknown:
+                raise ValueError(f"{entry['id']}: exclude_platforms names unknown "
+                                 f"platform(s) {sorted(unknown)}")
+            if excluded:
+                EXCLUDED_PLATFORMS[entry["id"]] = excluded
 
     # ── Per-native-language: which pages actually have native content ─
     _NATIVE_PAGES_WITH_CONTENT.clear()

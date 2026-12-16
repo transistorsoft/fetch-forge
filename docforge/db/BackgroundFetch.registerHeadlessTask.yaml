@@ -1,5 +1,8 @@
 id: BackgroundFetch.registerHeadlessTask
 kind: method
+# Cordova's and Capacitor's JS APIs have no registerHeadlessTask: their headless task is a
+# Java class (HeadlessEvent's platform_description), so their pages omit this method.
+exclude_platforms: [cordova, capacitor]
 description: |-
   [Android only] Register a function to execute when the app is terminated while
   background-fetch events remain active.

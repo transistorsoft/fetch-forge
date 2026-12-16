@@ -20,6 +20,8 @@ examples:
         BackgroundFetch.scheduleTask({
           taskId: 'com.myapp.sync',
           delay: 60000,
+        }).catch((reason) => {
+          console.warn('[BackgroundFetch] scheduleTask() rejected:', reason);
         });
 
         // In your configure() callback:

@@ -18,6 +18,8 @@ examples:
           taskId: 'com.foo.periodic',
           delay: 900000,    // 15 minutes in ms
           periodic: true,
+        }).catch((reason) => {
+          console.warn('[BackgroundFetch] scheduleTask() rejected:', reason);
         });
       dart: |-
         BackgroundFetch.scheduleTask(TaskConfig(

@@ -31,6 +31,8 @@ examples:
           delay: 5000,                    // <-- minimum delay in ms
           forceAlarmManager: true,        // <-- Android: bypass JobScheduler
           stopOnTerminate: false,
+        }).catch((reason) => {
+          console.warn('[BackgroundFetch] scheduleTask() rejected:', reason);
         });
 
         // The same onEvent callback from configure() will fire with taskId 'com.foo.customtask'.
@@ -70,6 +72,8 @@ examples:
           periodic: true,      // <-- repeat indefinitely
           requiredNetworkType: BackgroundFetch.NETWORK_TYPE_ANY,  // <-- Android
           requiresNetworkConnectivity: true,  // <-- iOS
+        }).catch((reason) => {
+          console.warn('[BackgroundFetch] scheduleTask() rejected:', reason);
         });
       dart: |-
         BackgroundFetch.scheduleTask(TaskConfig(
