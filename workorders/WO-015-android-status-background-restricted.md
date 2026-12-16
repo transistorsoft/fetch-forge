@@ -56,7 +56,7 @@ supersedes: []
 - **When (PROVEN):** `ActivityManager.isBackgroundRestricted()` arrived in API 28 (`api-versions.xml`: `isBackgroundRestricted()Z since="28"` in `android/app/ActivityManager`).
 - **What it reads (AOSP):** the `RUN_ANY_IN_BACKGROUND` app-op the reporter set with adb: `checkOpNoThrow(OP_RUN_ANY_IN_BACKGROUND, uid, packageName) != MODE_ALLOWED` (`ActivityManagerService.java:7221-7225`). Nothing in it reads the app's foreground state.
 - **What it means (Android's reference):** the user has restricted the app's background activity. For such an app, jobs and alarms do not run, at a minimum, unless one of its activities is in the foreground.
-- **What the user sets (INFERRED):** the app's battery setting, "Restricted" on current Android, sets that app-op. The Settings path is NOT CHECKED on the lab image (Manual checks).
+- **What the user sets (MEASURED, on the emulator only):** the app's battery setting sets that app-op. On Lab1's emulator (Android 16), Settings' **Allow background usage** switch off, which is Restricted, read the app-op `ignore` and `status()` 1; back on, `allow` and 2 (Log, 2026-12-14, "Manual: the Settings path, read as 2, 1, 2"). A physical device and the OEMs' own settings are NOT CHECKED.
 
 **What Android does with the app's jobs and alarms while it is restricted.**
 - **REPORTED (#583):** restricted, backgrounded and uid-idle, job 999 lacks `BACKGROUND_NOT_RESTRICTED` and reads `readyNotRestrictedInBg: false`; the history shows `STOP-P … FetchJobService constraints`. JobScheduler still lists the job.
@@ -391,11 +391,19 @@ supersedes: []
 - [x] `restricted-soak-android` recorded once (D6 b, if taken) (Flutter at FIX, Lab2: PASS, both steps)
 - [x] Native: the four WO015 tests pass, and `testStatusAlwaysReturnsAvailable` is gone (`./forge verify android`)
 - [x] Native example app: the status comment (`MainActivity.kt:99`, `916231c`) corrected
-- [x] On the fix: `restricted-android` green on all four bridges, on Lab1 and Lab2; the Android suite as green as before; `scripts/preflight.sh` green in React Native, Capacitor, Cordova and types, and `flutter test` in Flutter (sweeps `20261214-182056`, `20261214-165603` and `20261214-183733`: Log, 2026-12-14)
-- [x] Manual: the Pixel Settings path read as 1 and 2 (Lab1's Settings, Android 16; not a physical Pixel: Log, 2026-12-14)
+- [x] On the fix: `restricted-android` PASS on all four bridges in the clean sweep `20261214-192743` (label `4.1.1-WO-015-3638115`, plugins at their WO-015 commits, every run.json `dirty: no`), one device per bridge: React Native and Flutter on Lab2, Capacitor and Cordova on Lab1. Each bridge's other device ran it only from dirty plugin trees: all four in `20261214-182056` (`4.1.1-WO-015-r2-dirty`, the same AAR, `61565831…`), and React Native also in `20261214-163123` (Lab1, `4.1.1-WO-015-dirty`). The RESULT lines are quoted in the Log (2026-12-15, "Test gaps")
+- [x] On the fix: the Android suite as green as before. It ran only on dirty trees: `20261214-165603` (React Native, Capacitor and Cordova, Lab1) and `20261214-183733` (Flutter, Lab1 and Lab2). Re-run clean on FIX at `712b14c`: its 15 scenarios PASS on all four bridges, sweep `20261215-155316` (Log, 2026-12-15, "FIX moves to `712b14c`")
+- [x] `scripts/preflight.sh` green in React Native, Capacitor, Cordova and types, and `flutter test` in Flutter (Log, 2026-12-14)
+- [x] Manual, emulator only: Lab1's Settings, Android 16. Restricted (**Allow background usage** off) read the app-op `ignore` and `status()` 1, and the reverse `allow` and 2 (Log, 2026-12-14, "Manual: the Settings path, read as 2, 1, 2"). Not read: a physical device; Optimized versus Unrestricted; OEM settings (HyperOS, Samsung). The #583 reply asks the reporter
 - [x] Docs written from the MEASURED tier, Cordova's README and docforge's Kotlin signatures included; `api-smoke.yaml:17-19` and `:72-73` corrected (prose only)
 - [x] `// (WO-015)` at each change; each CHANGELOG line under `## Unreleased`, carrying `(WO-015)` (code and tests; the doc text carries none: Log, 2026-12-14)
 - [x] Platform parity: iOS unchanged, as cited
+- [x] Native: tests (a) to (c) kill the surviving mutants D, E and H (Log, 2026-12-15, "Test gaps"): (a) restricted at `@Config(sdk = 28)` answers DENIED (D); (b) one instance follows a lift and a second restriction (H); (c) no `ActivityManager` answers AVAILABLE (E). `./forge verify android` green, and the mutant table re-run (at `712b14c`: Log, 2026-12-15, "FIX moves to `712b14c`")
+- [x] `restricted-status-android` red on PRE-WO-015 (`4.1.1-master-399765c`) and green on FIX `4.1.1-master-712b14c` (sweeps `20261215-154731` and `-155052`; `20261215-155316`)
+- [x] Clean on FIX at `712b14c`: `restricted-android` and the Android suite PASS (`--timeout 1500`; every run.json `dirty: no`): sweep `20261215-155316`
+- [ ] `restricted-settle-android` on FIX at `712b14c`: FAIL on all four in the same sweep, from WO-017's grace finish, not this order (Log, 2026-12-15, "FIX moves to `712b14c`"). Ticked when the step is re-pinned or the SDK changes (WO-019)
+- [ ] Before 4.1.2 ships, every `configure()` example on Cordova's pages catches the rejection, merged: the Cordova README's, docforge's `src/static/cordova/examples.md` and `db/BackgroundFetch.configure.yaml`, WO-017's README example and docforge's `android-webview-freeze.md` partial (Log, 2026-12-15, "FIX moves to `712b14c`"), and the sites left for D6 (Log, 2026-12-15, "Test gaps"): the five calls that `db/BackgroundFetch.finish.yaml`, `BackgroundFetchConfig.minimumFetchInterval.yaml`, `AbstractConfig.stopOnTerminate.yaml` (two pages) and `TaskConfig.taskId.yaml` render there
+- [ ] After 4.1.2: Central's `maven-metadata.xml` lists it; `dependencyInsight` in a `4.1.+` consumer reads `4.1.+ -> 4.1.2`; Central's AAR sha256 equals the swept label's
 - [ ] #583 replied to, with the drafted reply revised to what the lab measured and to D4's reach
 
 ## Log
@@ -655,3 +663,121 @@ supersedes: []
     - Nothing was delivered before the lift. Held work ran 24 to 33 ms after `lift-begin`, or 152 to 258 ms where a headless process started.
     - Preconditions `null`/`null`, not allowlisted, and the app-op `ignore`, in all 20 restricted steps; `allow` in all 12 controls.
   - **The repo's `restricted-android` WO-015 captures** are now this sweep's. They replace `20261214-182056`'s, which `b110f57` committed.
+- 2026-12-15 — **Merged.** fetch-forge `0dc20b7` bumped the six submodules to their WO-015 merges: native `8ed5369`, React Native `bcdcd15`, Capacitor `7075d57`, Cordova `669c963`, Flutter `1d2543f` and types `47135c2`.
+  - Each merges this order's commit into its repo's master (`3638115`, `82dbc77`, `6396f9d`, `99b85eb`, `856809b`, `057cce1`), and each is on that repo's `origin/master` (`git branch -r --contains`, as last fetched).
+  - **Native master then merged WO-016 as `ab954a5`** (parents `8ed5369` and `511dbb1`), which carries `3638115`'s change: `git merge-base --is-ancestor 3638115 origin/master` holds, and WO-016's diff to `BackgroundFetch.java` touches `onFetch` only, not `status()`. fetch-forge `8af1758` pins `ab954a5`, merged in `b7dd788`.
+  - **No release found** in the local refs, as last fetched. At `ab954a5`, `android/versioning/tsbackgroundfetch.properties` still reads `VERSION_NAME=4.1.1`, and `CHANGELOG-Android.md` still opens with `## Unreleased`. Each plugin's `origin/master` version equals its latest tag (React Native 4.5.1, Capacitor 8.2.0, Cordova 7.4.0, types 1.0.1, Flutter 2.0.1), and each CHANGELOG opens with `## Unreleased`. Maven Central's latest was 4.1.1 when last read, on 2026-12-14 (Citation bases); not re-read since, nor npm or pub.dev.
+  - **Outdated:** "Not pushed, not merged" (2026-12-14, Committed) and "Until `fix/WO-015-android-status-background-restricted` is pushed, only this worktree's native clone has `3638115`" (2026-12-14, the clean label). `3638115` is on native's `origin/master` through `8ed5369`.
+  - **Since,** read in the main checkout's native clone: native master merged WO-017 as `712b14c` at 14:31 (parents `ab954a5` and `668cd09`; in the main sources, `BGTask.java` only; still `VERSION_NAME=4.1.1`). fetch-forge `origin/master` `8faf901` pins it, with Capacitor's and Cordova's WO-017 merges. This worktree is still at `b7dd788`.
+- 2026-12-15 — **Test gaps: the plan Chris approved.** An audit of this order found the fix right, but nothing standing that would notice if it were lost, and records that claimed more than was measured.
+  - **Nothing standing,** at `b7dd788`: `restricted-android` is outside `fetch_pack.SUITE` (`fetch_pack.py:98-104`), and FIX's native is `4.1.1-master-399765c`, the pre-fix bytes (`variants/FIX.yaml`). So a revert would pass every default sweep (INFERRED: not swept). Mutants D, E and H of `status()` pass every native test at `3638115` (the table below). WO-016's five added tests, 44 at `ab954a5`, name neither `status()` nor the restriction (grep of `git diff 8ed5369 ab954a5`), so the three very likely survive there too (INFERRED).
+  - **The records:** Verification read `restricted-android` green "on Lab1 and Lab2", the suite "as green as before", and "the Pixel Settings path". The clean captures hold one device per bridge, the suite ran only on dirty trees, and the Settings path was read on the emulator only. Verification now says so.
+    - **Outdated** with it: "Every lab and test box is now ticked" (2026-12-14, Flutter's Android suite) and "every lab and test box is ticked" (2026-12-14, Committed). The suite box and five new boxes are open.
+  - **Chris approved the plan's D1–D8 as recommended** ("Approve as recommended"). They are the plan's, not this order's D1–D6:
+    - D1: a new 2-step foreground guard, `restricted-status-android`, in the SUITE.
+    - D2: FIX moves once, to `ab954a5`. Changed to native master `712b14c` (the entry "FIX moves to `712b14c`", below).
+    - D3: FIX's sweep covers the suite, `restricted-android` and `restricted-settle-android` (`--timeout 1500`).
+    - D4: iOS: compare the hash of `ab954a5`'s Simulator slice with `399765c`'s; re-sweep only if it differs.
+    - D5: one download of Robolectric's API 28 runtime, for native test (a).
+    - D6: the Cordova README's and docforge's `configure()` catch before 4.1.2; the other doc sentences with each package's release.
+    - D7: 4.1.2 is `ab954a5` plus the new tests (WO-016's D3), released before WO-017's native change merges. That change merged at 14:31 (the entry above): 4.1.2 from `ab954a5` now takes a release branch, and 4.1.2 from master a re-sweep of its bytes, as the plan foresaw. Chris's call. Chris chose master (the entry "FIX moves to `712b14c`", below).
+    - D8: the raw evidence copied out of this worktree.
+  - **The copy (D8):** `/Users/chris/workspace/background-geolocation/fetch-forge/labs/baselines/2026-12-14-WO-015-restricted/`, in the main checkout's gitignored `labs/baselines/`: 791 files, 122 MB (`du -sh`), with `MANIFEST.sha256` and `README.txt`.
+    - It holds `restricted-android`'s FIX and WO-015 captures, `restricted-settle-android`'s FIX captures, the Flutter soak, the nine `labs/harness/.claims/sweep-*` directories from `20261214-155159` to `20261215-102127`, and the mutant runs below (`scratch/`).
+    - Checked read-only: the manifest matches the copy, 792 of 792 entries (the 791 files and `README.txt`). Against this worktree, 758 of the 766 `labs/` files match. The other 8 are `restricted-settle-android`'s tracked FIX `restricted-settle` run.json and summary.txt: the copy holds `a1537b6`'s, and WO-016's `a548aac` replaced them before `b7dd788`.
+  - **The dirty-tree RESULT lines,** verbatim. They are in gitignored `.claims` logs, and not found in fetch-forge's history (`git log --all -S`). Each of `20261214-182056`'s four is its bridge's other device. Of `20261214-163123`'s three, only React Native's is: Capacitor and Cordova ran on Lab1 there, as in the clean sweep.
+    - `labs/harness/.claims/sweep-20261214-182056/stdout.log:12-15`, the label `4.1.1-WO-015-r2-dirty` (r2):
+
+      ```text
+      RESULT android emulator-5582 capacitor     restricted-android         PASS     479s  native=4.1.1-WO-015-r2-dirty plugin=1e1ebbd+dirty device=Lab2 end=window,window,window,window,window,window,window,window load=5.3
+      RESULT android emulator-5580 react-native  restricted-android         PASS     479s  native=4.1.1-WO-015-r2-dirty plugin=ed5e6c9+dirty device=Lab1 end=window,window,window,window,window,window,window,window load=5.3
+      RESULT android emulator-5582 cordova       restricted-android         PASS     480s  native=4.1.1-WO-015-r2-dirty plugin=6394125+dirty device=Lab2 end=window,window,window,window,window,window,window,window load=4.7
+      RESULT android emulator-5580 flutter       restricted-android         PASS     482s  native=4.1.1-WO-015-r2-dirty plugin=25d045b+dirty device=Lab1 end=window,window,window,window,window,window,window,window load=5.2
+      ```
+
+    - `labs/harness/.claims/sweep-20261214-163123/stdout.log:9-11`, the label `4.1.1-WO-015-dirty` (r1):
+
+      ```text
+      RESULT android emulator-5580 react-native  restricted-android         PASS     479s  native=4.1.1-WO-015-dirty plugin=ed5e6c9+dirty device=Lab1 end=window,window,window,window,window,window,window,window load=5.1
+      RESULT android emulator-5580 capacitor     restricted-android         PASS     480s  native=4.1.1-WO-015-dirty plugin=1e1ebbd+dirty device=Lab1 end=window,window,window,window,window,window,window,window load=5.9
+      RESULT android emulator-5580 cordova       restricted-android         PASS     480s  native=4.1.1-WO-015-dirty plugin=6394125 device=Lab1 end=window,window,window,window,window,window,window,window load=7.7
+      ```
+
+  - **Mutants of `status()` at `3638115`,** read from each mutant's JUnit XML (`/private/tmp/claude-501/s/170262286666/scratchpad/wo015-mutant-evidence/results`, the same files as the copy's `scratch/`). Each run: `TSBackgroundFetchTest` 39 tests and `ExampleUnitTest` 1. The unmutated baseline was green (`baseline.log`).
+
+    | Mutant | Mutation | Failures | Failing tests |
+    |---|---|---|---|
+    | B | `status()` always `STATUS_AVAILABLE` | 2 | `testWO015StatusDeniedWhenBackgroundRestricted`, `testWO015ConfigureSchedulesWhileRestricted`: `expected:<1> but was:<2>` |
+    | C | no API guard | 1 | `testWO015StatusAvailableBeforeApi28`: `NoSuchMethodError` on `isBackgroundRestricted()` |
+    | D | the guard `SDK_INT > P` | 0 | none: survives |
+    | E | no `activityManager != null` check | 0 | none: survives |
+    | F | `STATUS_RESTRICTED` where `STATUS_DENIED` | 2 | B's two: `expected:<1> but was:<0>` |
+    | G | `configure()` returns before scheduling when DENIED | 1 | `testWO015ConfigureSchedulesWhileRestricted`: "configure() schedules the fetch job for a restricted app" |
+    | H | `status()` caches its first answer | 0 | none: survives |
+
+  - **Offered separately, not folded in:**
+    - docforge's "Checking Status" examples write `await BackgroundFetch.status;`, which never calls `status()`: `src/static/react-native/examples.md:100`, `capacitor/examples.md:104` and `cordova/examples.md:123` (`:113` at `b7dd788`, before this entry's catch). Flutter's (`:114`) is right: there `status` is a getter.
+    - Cordova's README: the `forceAlarmManager` section's `scheduleTask` example has no comma between `forceAlarmManager: true` and `periodic: false` (`README.md:358-359` on `fix/WO-015-configure-catch-docs`, `:341-342` at `669c963`), a syntax error from before this order.
+    - docforge's `db/BackgroundFetch.configure.yaml` Dart `example-basic` also awaits `configure()` uncaught. On iOS, Flutter's `configure` answers a `FlutterError` when the status is not available (`BackgroundFetchPlugin.m:100-102`, `1d2543f`), and the Dart future completes with that error (`lib/background_fetch.dart:473`), so the code after it does not run. Flutter's Android resolves, so 4.1.2 changes nothing there: outside D6.
+    - CLAUDE.md:87's `./forge publish native android --dry-run` exits 1: `scripts/publish-android.sh:74-76` stops unless `--bump`, `--no-bump`, `--version` or `--snapshot` is given (read at `ab954a5`, not run). `:88-89` (`--skip-tests`, `--local`) read the same.
+  - **Written for D6 and these records, uncommitted:**
+    - Cordova's README: its five `configure()` examples catch the rejection, with one comment at the first. On `fix/WO-015-configure-catch-docs` from Cordova master `669c963`, in a worktree under this session's scratchpad (`/private/tmp/claude-501/s/170262286666/scratchpad/cordova-docs-WO-015`), which does not survive a reboot. The lab's Cordova checkout is untouched.
+    - docforge: the two `configure()` examples in `src/static/cordova/examples.md` catch it. `db/BackgroundFetch.configure.yaml` says that on Android `configure` still schedules the fetch for a restricted app, that `status()` answers `STATUS_DENIED` from 4.1.2, and how each plugin's `configure()` passes that on; its two TypeScript examples, which React Native's, Capacitor's and Cordova's pages render, catch the rejection too. React Native rejects with an `Error` and Capacitor with its message, not the status (iOS; at fetch-forge's pins, `RNBackgroundFetch.mm:58`, and Capacitor's `BackgroundFetchPlugin.swift:62` and `src/index.ts:210`), so the awaited one reads the status with `status()`. The Kotlin example in `db/BackgroundFetch.status.yaml` marks `STATUS_DENIED` (tsbackgroundfetch 4.1.2+). `UV_OFFLINE=1 ./forge docs site` builds, with the same warnings as `b7dd788`'s docforge.
+    - This order: the Diagnosis' Settings line and Verification, as above.
+    - **Left for D6:**
+      - Cordova master is now `390fb2e` (WO-017). Its README adds a sixth `configure()`, uncaught (`:193`), so the branch needs a rebase and that example the same catch. docforge on `origin/master` adds one more, uncaught, in `src/partials/android-webview-freeze.md`, which Cordova's setup page includes.
+      - Five more uncaught `configure()` calls render on docforge's Cordova pages, from `db/` files outside this entry's: `BackgroundFetch.finish.yaml` (`BackgroundFetch.md`), `BackgroundFetchConfig.minimumFetchInterval.yaml` (`BackgroundFetchConfig.md`), `AbstractConfig.stopOnTerminate.yaml` (`BackgroundFetchConfig.md` and `TaskConfig.md`) and `TaskConfig.taskId.yaml` (`TaskConfig.md`). None is awaited, so the code after each still runs; a rejection goes unhandled.
+- 2026-12-15 — **FIX moves to `712b14c`, not `ab954a5`** (Chris: "712b14c, master (Recommended)", asked when native master merged WO-017 at 14:31, after the plan's approval). So D2's FIX is native master `712b14c`, D4 compares `712b14c`'s slice, and D7's 4.1.2 is native master `712b14c` plus the new tests: the bytes the FIX sweep below covers. That sweep also runs WO-017's `webview-freeze-android`, so its FIX captures, red at `399765c` in `e0c0765`, now read FIX at `712b14c`.
+  - **Rebased.** This worktree fast-forwarded from `b7dd788` to fetch-forge `origin/master` `8463ef2` (WO-017's merge `7847e34` and pin bump `8faf901`, WO-018's draft `57e31bf`). The uncommitted work was re-applied three-way from a saved patch. One conflict: `fetch_pack.py`'s two metric lists, where WO-017 added `graceFinishes` to `runMs` and this work `configureRejection`; resolved as their union. The six submodules sit at `8463ef2`'s pins: native `712b14c` (the test branch, below), React Native `bcdcd15`, Capacitor `5bef295`, Cordova `390fb2e`, Flutter `1d2543f`, types `47135c2`.
+  - **The labels,** each from a detached checkout, provenance `dirty: no` (MEASURED):
+    - `4.1.1-master-712b14c`: AAR sha256 `c9dc93a6a685248629dc8c581850f11b06c2c162ff5edffbb57ee5f3d57e3ac0`, equal to WO-017's `4.1.1-WO-017-668cd09` (`712b14c`'s `android/` tree is `668cd09`'s, `be90f75`). Its Simulator slice: `sha256_sim` `149e24ad3710bcee…`, `swift_api` `e22762a5…`, marketing 4.2.1 (4201), all equal to `399765c`'s, so iOS is not re-swept (D4).
+    - `4.1.1-master-ab954a5`, built before the target changed: AAR `f0e8e2b8…`, equal to WO-016's `4.1.1-WO-016-511dbb1`, and the same slice. No variant uses it.
+    - `fetch_pack.SDK_COUNTS`: each counted string is in `712b14c`'s sources as often as at `399765c` and `ab954a5`. `BGTask.java` gains only WO-017's grace line, which `graceFinishes` counts.
+  - **Native tests (a) to (c)** (WP2), on native's `fix/WO-015-status-unit-tests`, uncommitted: `TSBackgroundFetchTest.java` +35 lines, no new import, each test under a `// (WO-015)` comment naming the wrong implementation it catches.
+    - (a) `testWO015StatusDeniedAtApi28WhenRestricted`, `@Config(sdk = 28)`: asserts the sandbox runs API 28, then DENIED while restricted.
+    - (b) `testWO015StatusFollowsRestrictionOnSameInstance`: one adapter (`assertSame` on `getInstance`) answers DENIED restricted, AVAILABLE lifted, DENIED restricted again.
+    - (c) `testWO015StatusAvailableWithoutActivityManager`: `shadowOf(RuntimeEnvironment.getApplication()).removeSystemService(Context.ACTIVITY_SERVICE)`, a null `getSystemService(ACTIVITY_SERVICE)` asserted, then AVAILABLE. Not the plan's `setSystemService(…, null)`: Robolectric 4.14.1 deprecates it, and it put a javac deprecation note on every test build, `./forge verify android`'s and `publish-android.sh`'s included.
+    - Robolectric downloaded its API 28 runtime once (D5): `android-all-instrumented` `9-robolectric-4913185-2-i7`, a 106,130,412-byte jar whose SHA-512 matches the `.sha512` served beside it. Every later run was Gradle `--offline`.
+    - Cut at `ab954a5`: 47 tests green in release and debug, and `./forge verify android` 48. The branch had no commits, so it moved to `712b14c`: the same patch applies cleanly, and `./forge verify android --offline` reads 51 and 1, no failure (`TSBackgroundFetchTest` holds WO-017's four tests too).
+    - **Mutants re-run at `712b14c`** (`run_mutant_712b14c.sh`: a fresh copy of the tree per mutant, its `BackgroundFetch.java` checked against `712b14c`'s, the test file `fe3e39de…`; JUnit XML in `/private/tmp/claude-501/s/170262286666/scratchpad/wo015-mutant-evidence-712b14c/results`, and in the copy below). The baseline's 51 pass, and every mutant fails:
+
+      | Mutant | Failures | Failing tests |
+      |---|---|---|
+      | B | 4 | (b) (its "restricted" assertion), (a), `testWO015StatusDeniedWhenBackgroundRestricted`, `testWO015ConfigureSchedulesWhileRestricted` |
+      | C | 1 | `testWO015StatusAvailableBeforeApi28`: `NoSuchMethodError` |
+      | D | 1 | (a) |
+      | E | 1 | (c): `NullPointerException` |
+      | F | 4 | B's four, `was:<0>` |
+      | G | 1 | `testWO015ConfigureSchedulesWhileRestricted` |
+      | H | 1 | (b): "lifted expected:<2> but was:<1>" |
+
+      The same table at `ab954a5` with the final test file (`wo015-mutant-evidence-v3`). D, E and H had survived every test (the table above, at `3638115`).
+  - **The guard on PRE-WO-015** (`4.1.1-master-399765c`, today's bridges): sweep `20261215-154731` (Capacitor and Cordova on Lab2, Flutter on Lab1) and `20261215-155052` (React Native, Lab1). React Native's build failed in the first: Metro could not resolve `react-native-background-fetch`, and watchman warned that this worktree's watch had been dropped and recrawled. `watchman watch-del` on the worktree's two watch roots fixed it; the rebuilt APK was Gradle up-to-date against the `399765c` label. All four PASS as must_fail, read row by row:
+    - `control`: green on all four.
+    - `restricted`: red on exactly the predicted rows. apiAssertions `status#0` and `start#1` `want-1-got-2`, and configureStatus `2`; on Cordova, configureStatus `2` (not `-`), configureOutcome `ok` (not `boot=rejected`) and configureRejection `-` (not `boot=1`). Every other row ok: the app-op `ignore`, the gate, jobsRegistered `999`, the lift.
+    - The `at_s: 8` slot, the first a fetch scenario uses, came `late_ms` 3 (Capacitor), 3 (Flutter), 1 (Cordova) and 14 (React Native), 5.7 to 5.9 s after `lift-begin`. `status#2` and `start#3` answered 2 on all four.
+  - **The FIX sweep at `712b14c`: `20261215-155316`** (`./labkit sweep --os android --variant FIX --scenarios suite,restricted-android,restricted-settle-android,webview-freeze-android --build all --android emulator-5580,emulator-5582 --timeout 1500`, 66 min): **PASS 68, FAIL 4**, and the 28 iOS cells n/a. Each bridge's build log reads `tsbackgroundfetch resolved=4.1.1-master-712b14c`, and each of the 132 step run.json files reads native `712b14ca3`, its bridge's pin (React Native `bcdcd15`, Capacitor `5bef295`, Cordova `390fb2e`, Flutter `1d2543f`) and `dirty: no` (MEASURED).
+    - **The Android suite:** its 15 scenarios, `restricted-status-android` among them, PASS on all four bridges.
+    - **`restricted-status-android`:** both steps green on all four; the `at_s: 8` slot 0 to 9 ms late.
+    - **`restricted-android`:** PASS on all four, 32 of 32 steps.
+    - **`webview-freeze-android`:** PASS on all four.
+    - **`restricted-settle-android`: FAIL on all four. The cause is WO-017's grace finish meeting WO-016's step, not this order.**
+      - `restricted-settle-withheld` reads, on every bridge: fetchFinished 2 (pinned 0), jobFinished 2 (1), fetchTimeouts 2 (1) and jobStopped 2 (1).
+      - React Native's `restricted-settle` reads fetchTimeouts 2 and jobStopped 2 (1 each). That driver cannot finish in the background.
+      - WO-017's Log foresaw only the finish rows changing ("re-pin the step with WO-017's lab proof").
+      - Each bridge's logcat shows the same chain (MEASURED):
+        1. When the uid idles, JobScheduler stops early's run (stopReason 11), and the driver gets the stop's timeout.
+        2. 5 s later, the grace finish calls `finish(taskId)` (`BGTask.java:145-147` at `712b14c`). Because early is a one-shot, that also destroys its config (`BackgroundFetch.java:199-215`).
+        3. At the lift, Android runs early's held job again. `onFetch` lists the new run and logs it received; fetchTally counts that line, which is why the tally rows still pass. `doFetch` then finds no config and cancels the job (`- cancel taskId=com.transistorsoft.fetchlab.early, jobId=-606182790`; `BackgroundFetch.java:284-289`).
+        4. JobScheduler stops the job for that cancel (stopReason 1). The SDK answers with a second timeout, for a run the driver never got, and a second grace finish follows 5 s later.
+      - On WO-016's label, the same step delivered the retry to the driver, with one timeout and the release's `- jobFinished` (sweep `20261215-115855`; its logcats, from the `gallant-williamson-a66920` worktree, are in the copy below). That holds on Flutter, React Native and Cordova; Capacitor's frozen page gets no event.
+      - So at `712b14c`, an app that leaves a stopped one-shot unfinished loses Android's retry of it. It also gets an `onTimeout` with no fetch before it.
+      - INFERRED from the source, not run: an app that calls `finish(taskId)` in its `onTimeout`, as the docs ask, goes through steps 2 to 4 without WO-017.
+      - 4.1.2 from `712b14c` (D7) carries it.
+      - Not re-pinned and not folded in: WO-019 (`WO-019-android-stopped-one-shot-loses-retry.md`, draft) has it, and leaves the release to Chris (its D3). The scenario's prose now says what FIX reads there; its pins are still WO-016's.
+  - **D6, the docs.** The Cordova README branch moved to Cordova master `390fb2e` (it had no commits; the patch applies cleanly). WO-017's new README example (`:193`) and docforge's `src/partials/android-webview-freeze.md`, which Capacitor's and Cordova's setup pages include, now catch the rejection too. The partial names it `reason`: Capacitor rejects with an `Error`. Against a mock `configure()` rejecting with `1`, `Error('1')` and `'Failed to start'`, neither leaves a rejection unhandled. Left: the five calls the `db/` examples render on Cordova's pages (Verification).
+  - **The copy (D8), this round:** `/Users/chris/workspace/background-geolocation/fetch-forge/labs/baselines/2026-12-15-WO-015-test-gaps/`, beside the first: 1,523 files, 190 MB (`du -sh`), with `MANIFEST.sha256` and `README.txt`.
+    - It holds every capture step of FIX at `712b14c` and of PRE-WO-015 from these sweeps, with their three `.claims` directories.
+    - From the `gallant-williamson-a66920` worktree, which the app kept on disk when WO-016's session was archived: WO-016's `restricted-settle-android` captures, both variants, and their two sweeps. They are the comparison above.
+    - From this session's scratchpad: the mutant runs, the scripts they were run with, and the #583 reply draft.
+    - Checked: `shasum -a 256 -c` reads OK for all 1,522 manifest entries (every file but the manifest).
