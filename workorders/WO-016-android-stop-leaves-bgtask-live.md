@@ -361,3 +361,4 @@ Each of these is its own work order if wanted:
     - fetch-forge: this branch into master, and the native pointer bump to `ab954a5`.
     - D2 (a)'s work order, not yet written.
     - WO-017's D2 (a) lands on this change: the SDK finishes a run nobody finished 5 s after its timeout. On a native label that carries it, `restricted-settle-withheld`'s finish rows change (WO-017).
+- 2026-12-15 — **D2 (a)'s work order: WO-019** (draft). Since WO-017's grace (native master `712b14c`), Diagnosis item 3 is the path every stopped one-shot takes outside headless mode: `restricted-settle-android`, red on all four bridges in WO-015's FIX sweep `20261215-155316`. WO-019's D1 takes up this work order's D2 options (b) and (c).

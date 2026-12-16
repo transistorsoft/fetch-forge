@@ -315,3 +315,4 @@ supersedes: []
     - Run 6's count on Lab1's Capacitor app ("created", above) is gone. The sweep uninstalls each app after its cells (`sweep.py`, `uninstall`), and after the sweeps neither device lists a fetch lab app in the quota.
 
   Status stays `verify`: the docs' publication and the iOS decision remain (Verification).
+- 2026-12-15 — **D2 (a) meets WO-016's design: WO-019** (draft). On native master `712b14c`, the grace's `finish(taskId)` ends a stopped one-shot's config. JobScheduler's retry of it is then cancelled as it starts, and the app gets a timeout for a run it never received: `restricted-settle-android`, red on all four bridges in WO-015's FIX sweep `20261215-155316`. WO-019 carries the diagnosis and the proposed fix, which keeps the grace. The re-pin of `restricted-settle-withheld` that this Log foresaw ("Where D2 meets WO-016's lab proof") waits for it: FIX's values there are the defect's. This work order's status and decisions do not change.
