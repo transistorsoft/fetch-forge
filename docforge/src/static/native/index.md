@@ -22,5 +22,9 @@ no React Native, Flutter, Capacitor, or Cordova required.
 | iOS (Swift) | **CocoaPods** | `pod 'TSBackgroundFetch'` |
 | Android (Kotlin) | **Gradle / Maven Central** | `com.transistorsoft:tsbackgroundfetch` |
 
+With CocoaPods, add Transistor Software's specs repo and CocoaPods trunk at the top of your `Podfile`:
+
+{{> ios-podfile-specs-source.md}}
+
 Detailed setup lives in each language section — see [Swift Setup](../ios/setup.md) or
 [Kotlin Setup](../android/setup.md).

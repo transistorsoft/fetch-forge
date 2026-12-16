@@ -19,6 +19,10 @@ then exposes the `BackgroundFetch.shared` Swift API used throughout these docs.
 pod 'TSBackgroundFetch'
 ```
 
+At the top of the same `Podfile`, add Transistor Software's specs repo and CocoaPods trunk:
+
+{{> ios-podfile-specs-source.md}}
+
 !!! note
     The CocoaPods spec currently vendors the Objective-C `TSBackgroundFetch` framework only.
     To use the `BackgroundFetch.shared` Swift API shown in these docs, install via **Swift

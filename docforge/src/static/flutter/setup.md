@@ -24,6 +24,17 @@ end
 !!! warning
     Without `:linkage => :static`, you'll get a build error about statically linked binaries in the `TSBackgroundFetch.xcframework`.
 
+At the top of `ios/Podfile` (in an add-to-app module, the host app's Podfile), add Transistor Software's specs repo
+and CocoaPods trunk:
+
+{{> ios-podfile-specs-source.md}}
+
+Then run:
+
+```bash
+cd ios && pod install
+```
+
 ### Background Modes
 
 {{> ios-background-modes.md}}

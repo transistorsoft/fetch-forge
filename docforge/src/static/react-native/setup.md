@@ -22,6 +22,12 @@
 
     #### CocoaPods
 
+    At the top of `ios/Podfile`, add Transistor Software's specs repo and CocoaPods trunk:
+
+    {{> ios-podfile-specs-source.md}}
+
+    Then install the pods:
+
     ```bash
     cd ios && pod install
     ```
