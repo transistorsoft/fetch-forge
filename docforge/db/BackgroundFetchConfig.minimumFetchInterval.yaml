@@ -21,6 +21,8 @@ examples:
           minimumFetchInterval: 15,   // iOS: fire no more often than every 15 minutes
         }, async (taskId) => {
           BackgroundFetch.finish(taskId);
+        }).catch((reason) => {
+          console.warn('[BackgroundFetch] configure() rejected:', reason);
         });
       dart: |-
         BackgroundFetch.configure(BackgroundFetchConfig(

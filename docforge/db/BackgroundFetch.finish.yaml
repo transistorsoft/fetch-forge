@@ -32,6 +32,8 @@ examples:
         }, (taskId) => {
           // Timeout — stop immediately.
           BackgroundFetch.finish(taskId);
+        }).catch((reason) => {
+          console.warn('[BackgroundFetch] configure() rejected:', reason);
         });
       dart: |-
         BackgroundFetch.configure(BackgroundFetchConfig(), (String taskId) async {
