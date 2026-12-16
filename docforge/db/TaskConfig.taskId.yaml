@@ -28,6 +28,8 @@ examples:
             await performSync();
           }
           BackgroundFetch.finish(taskId);
+        }).catch((reason) => {
+          console.warn('[BackgroundFetch] configure() rejected:', reason);
         });
       dart: |-
         BackgroundFetch.scheduleTask(TaskConfig(

@@ -21,6 +21,8 @@ examples:
           enableHeadless: true,
         }, async (taskId) => {
           BackgroundFetch.finish(taskId);
+        }).catch((reason) => {
+          console.warn('[BackgroundFetch] configure() rejected:', reason);
         });
       dart: |-
         BackgroundFetch.configure(BackgroundFetchConfig(
