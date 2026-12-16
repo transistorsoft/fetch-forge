@@ -1,7 +1,7 @@
 ---
 id: WO-016
 title: On Android, JobScheduler's stop does not end the run's BGTask, so its own 60 s timer hands the app a second timeout for the same run, and the stopped BGTask stays listed ahead of the job's next run
-status: verify
+status: done
 created: 2026-12-15
 platforms: [android]
 submodules: [native/background-fetch]
@@ -169,6 +169,8 @@ lift-jobscheduler.txt
 - D4: the uid-idle stop.
 - D3 had no recommendation, so it is still open. Decide it at release.
 
+**D3 decided** by Chris, 2026-12-16 ("Yes, record it", to "Record WO-016's D3 as shipping in 4.1.2?"): the fix ships in tsbackgroundfetch 4.1.2, the Android release that carries WO-015 (Log, 2026-12-16).
+
 The anchor id `WO-016` goes in four places:
 - `// (WO-016)` at each change;
 - tests named `testWO016…`, beside WO-015's `testWO015…`;
@@ -280,7 +282,7 @@ Each of these is its own work order if wanted:
 ## Verification
 
 - [x] D1, D2 and D4 decided: as recommended (Chris, 2026-12-15)
-- [ ] D3 decided (open: it had no recommendation; decide at release)
+- [x] D3 decided: the fix ships in 4.1.2, with WO-015 (Chris, 2026-12-16; Log)
 - [x] `testWO016…` red at `399765c` where expected and green on the fix; the whole of `TSBackgroundFetchTest` passes (three red and both guards green at `399765c` and `8ed5369`; 44/44 at `511dbb1`: Log, 2026-12-15)
 - [x] Lab: `restricted-settle-android`, React Native, `WO-016` variant reads fetchTimeouts 1 (base: 2); Capacitor, Cordova and Flutter unchanged (sweeps `20261215-114741`, FIX, and `20261215-115855`, WO-016: Log, 2026-12-15)
 - [x] Lab: the withheld-finish step on all four bridges reads fetchTimeouts 2 at `399765c` and 1 on the fix (`restricted-settle-withheld`, the same two sweeps; jobFinished 0 and 1)
@@ -362,3 +364,9 @@ Each of these is its own work order if wanted:
     - D2 (a)'s work order, not yet written.
     - WO-017's D2 (a) lands on this change: the SDK finishes a run nobody finished 5 s after its timeout. On a native label that carries it, `restricted-settle-withheld`'s finish rows change (WO-017).
 - 2026-12-15 — **D2 (a)'s work order: WO-019** (draft). Since WO-017's grace (native master `712b14c`), Diagnosis item 3 is the path every stopped one-shot takes outside headless mode: `restricted-settle-android`, red on all four bridges in WO-015's FIX sweep `20261215-155316`. WO-019's D1 takes up this work order's D2 options (b) and (c).
+- 2026-12-16 — **D3 decided by Chris** ("Yes, record it", to "Record WO-016's D3 as shipping in 4.1.2?"): the fix ships in tsbackgroundfetch 4.1.2, the Android release that carries WO-015, D3's first option.
+  - **Where it stands:** `511dbb1`, merged in `ab954a5`, is under native master `ff3757b`, WO-019's merge and 4.1.2's release candidate. `CHANGELOG-Android.md`'s `## Unreleased` carries its entry (WO-016).
+  - **It still holds there, MEASURED:** on `ff3757b`'s label (FIX; sweep `20261216-114433`, as `FIX.yaml` records), the Android board passed, 72 of 72 cells, and `restricted-settle-withheld` reads fetchTimeouts 1 on all four bridges, as this order's lab boxes pinned on `511dbb1`.
+  - **4.1.2 is not published yet:** Central's latest is 4.1.1 (checked 2026-12-16). Publishing it is Chris's; WO-015's "After 4.1.2" box checks Central.
+
+  Every Verification box is ticked: status `done`.
