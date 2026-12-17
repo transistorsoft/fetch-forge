@@ -337,3 +337,8 @@ supersedes: []
   - **Load:** the FIX sweep's first cells ran while macOS's Shortcuts and Spotlight work pushed the load to 234 (3 of 8 runs ended above 40). All passed. The FIX-SPM sweep's load stayed at 6.6 or under.
   - **D1 (a)'s docs change, at its release:** Capacitor's README now says to set `useLegacyBridge` up to 8.2.0, and from 8.2.1 only if the callbacks await plugin calls. It also lists plugin results among what a frozen page holds on the default bridge. docforge's Capacitor Setup and Examples pages still say "set it": they change after 8.2.1 is on npm, as the site serves every version.
   - Status stays `verify`: the docs' publication and the iOS decision remain (Verification).
+- 2026-12-17 — **docforge carries D1 (a)'s docs change** (Chris: "Yes, draft it"), now that Capacitor 8.2.1 is on npm (provenance, `58d6cc8`).
+  - Capacitor's Setup page: the warning reads "Up to 8.2.0: required", and from 8.2.1 only for callbacks that await plugin calls. The `useLegacyBridge` section gains the README's two bullets, and "The page is frozen in the background" assumes 8.2.1 or the legacy bridge.
+  - Capacitor's Examples page: its warning says the same in one sentence.
+  - The shared partial `android-webview-freeze.md` is unchanged: Cordova uses it too, and Cordova sends every plugin result with `evaluateJavascript` (Diagnosis 2).
+  - `./forge docs site` builds, and both pages carry the new text; the Examples link to `setup/#uselegacybridge` still resolves (MEASURED). Publishing is Chris's, so that Verification box stays open.
