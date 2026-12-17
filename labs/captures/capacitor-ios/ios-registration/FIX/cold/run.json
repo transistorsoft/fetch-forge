@@ -9,10 +9,10 @@
  "serial": "B1070F11-3B19-4148-A698-6634B89563D0",
  "evicted": null,
  "foreignTransistorApps": null,
- "native": "4.1.1-master-399765c",
+ "native": "4.1.1-master-ff3757b",
  "native_source": {
   "branch": "",
-  "commit": "399765cc89f03ccaec19464ea87f47c3f3d66f4d",
+  "commit": "ff3757b5313f0a7ab9234e4af6cdbcb1a5d3ab13",
   "dirty": "no",
   "marketing": "4.2.1",
   "build": "4201"
@@ -22,11 +22,11 @@
  "plugin": "default",
  "plugin_source": {
   "checkout": "capacitor/background-fetch",
-  "commit": "3fa169afc3cf4ec97b5f893c8d040e2017f01b0a",
+  "commit": "969ed289be62612b2bb3d04451a7dce926195298",
   "dirty": "no"
  },
  "device": {
-  "model": "Lab1",
+  "model": "Lab1-ios27.2",
   "os": "iOS 27.2"
  },
  "activity": "",
@@ -39,56 +39,56 @@
  },
  "timings": {
   "step_s": 31.9,
-  "t0": 1794790842.221,
+  "t0": 1797534009.047,
   "phases": {
-   "terminated": 0.096,
-   "swept": 0.274,
-   "neutral_pre": 0.274,
-   "permissions": 0.274,
-   "sleep_end": 0.274,
-   "log_begun": 0.679,
-   "launch_mark": 0.803,
-   "verdict_cleared": 0.803,
-   "launch": 0.924,
-   "settle_end": 10.927,
-   "trigger": 11.04,
-   "end": 31.507,
-   "runner_joined": 31.507,
-   "capture_mark": 31.621,
-   "pusher_joined": 31.621,
-   "log_ended": 31.859,
-   "log_written": 31.86,
-   "capture_extras": 31.86,
-   "db_pulled": 31.86,
-   "run_json": 31.92,
-   "judged": 31.963,
-   "verdict_pushed": 31.964,
-   "settled": 32.465,
-   "neutral_post": 32.465,
-   "terminated_post": 32.599
+   "terminated": 0.099,
+   "swept": 0.275,
+   "neutral_pre": 0.275,
+   "permissions": 0.275,
+   "sleep_end": 0.275,
+   "log_begun": 0.67,
+   "launch_mark": 0.797,
+   "verdict_cleared": 0.797,
+   "launch": 0.917,
+   "settle_end": 10.919,
+   "trigger": 11.036,
+   "end": 31.47,
+   "runner_joined": 31.47,
+   "capture_mark": 31.59,
+   "pusher_joined": 31.59,
+   "log_ended": 31.837,
+   "log_written": 31.837,
+   "capture_extras": 31.837,
+   "db_pulled": 31.837,
+   "run_json": 31.887,
+   "judged": 31.948,
+   "verdict_pushed": 31.948,
+   "settled": 32.454,
+   "neutral_post": 32.454,
+   "terminated_post": 32.594
   },
   "calls": {
    "_alive": {
     "n": 1,
-    "s": 0.232,
+    "s": 0.24,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "_run": {
     "n": 12,
-    "s": 1.84,
+    "s": 1.844,
     "bg_n": 3,
-    "bg_s": 0.361
+    "bg_s": 0.36
    },
    "_tap_text": {
     "n": 63,
-    "s": 0.018,
+    "s": 0.012,
     "bg_n": 61,
-    "bg_s": 0.017
+    "bg_s": 0.012
    },
    "begin_log": {
     "n": 1,
-    "s": 0.404,
+    "s": 0.395,
     "bg_n": 0,
     "bg_s": 0.0
    },
@@ -106,13 +106,13 @@
    },
    "dismiss_stale_dialog": {
     "n": 1,
-    "s": 0.179,
+    "s": 0.176,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "end_log": {
     "n": 1,
-    "s": 0.238,
+    "s": 0.246,
     "bg_n": 0,
     "bg_s": 0.0
    },
@@ -130,13 +130,13 @@
    },
    "mark": {
     "n": 5,
-    "s": 0.568,
+    "s": 0.587,
     "bg_n": 2,
-    "bg_s": 0.217
+    "bg_s": 0.223
    },
    "native_resolved": {
     "n": 1,
-    "s": 0.004,
+    "s": 0.005,
     "bg_n": 0,
     "bg_s": 0.0
    },
@@ -148,9 +148,9 @@
    },
    "peek": {
     "n": 61,
-    "s": 0.067,
+    "s": 0.058,
     "bg_n": 61,
-    "bg_s": 0.067
+    "bg_s": 0.058
    },
    "permissions": {
     "n": 1,
@@ -160,9 +160,9 @@
    },
    "push_fetch": {
     "n": 1,
-    "s": 0.146,
+    "s": 0.118,
     "bg_n": 1,
-    "bg_s": 0.146
+    "bg_s": 0.118
    },
    "push_verdict": {
     "n": 4,
@@ -178,22 +178,22 @@
    },
    "snapshot": {
     "n": 1,
-    "s": 0.459,
+    "s": 0.432,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "terminate": {
     "n": 3,
-    "s": 0.373,
+    "s": 0.376,
     "bg_n": 1,
-    "bg_s": 0.144
+    "bg_s": 0.137
    }
   },
   "dialogs": [],
   "clock_offset_s": null,
   "clock_offset_rtt_s": null,
   "log_phases": {
-   "boot": 3.684
+   "boot": 3.56
   }
  },
  "measure_from": "launch",
@@ -234,12 +234,12 @@
  "host": {
   "error": null,
   "held_s": {
-   "action0": 2.783,
-   "action1": 2.783
+   "action0": 2.802,
+   "action1": 2.802
   },
   "sent_s": {
-   "action0": 4.814,
-   "action1": 7.866
+   "action0": 4.833,
+   "action1": 7.888
   }
  },
  "network": null,
@@ -266,5 +266,5 @@
   }
  ],
  "year": 2026,
- "when": "2026-11-15 20:01:14"
+ "when": "2026-12-17 14:00:40"
 }

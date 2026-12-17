@@ -9,10 +9,10 @@
  "serial": "DA789A0B-CC68-4417-90B8-F58A9B906902",
  "evicted": [],
  "foreignTransistorApps": [],
- "native": "4.1.1-master-399765c",
+ "native": "4.1.1-master-712b14c",
  "native_source": {
   "branch": "",
-  "commit": "399765cc89f03ccaec19464ea87f47c3f3d66f4d",
+  "commit": "712b14ca3c4290fece446841add79d3485ca7d84",
   "dirty": "no",
   "marketing": "4.2.1",
   "build": "4201"
@@ -22,11 +22,11 @@
  "plugin": "default",
  "plugin_source": {
   "checkout": "capacitor/background-fetch",
-  "commit": "3fa169afc3cf4ec97b5f893c8d040e2017f01b0a",
+  "commit": "969ed289be62612b2bb3d04451a7dce926195298",
   "dirty": "no"
  },
  "device": {
-  "model": "Lab2",
+  "model": "Lab2-ios27.2",
   "os": "iOS 27.2"
  },
  "activity": "",
@@ -38,58 +38,58 @@
   "ended": "window"
  },
  "timings": {
-  "step_s": 42.9,
-  "t0": 1794610635.074,
+  "step_s": 42.6,
+  "t0": 1797534337.887,
   "phases": {
-   "terminated": 0.101,
-   "others_stopped": 0.215,
-   "reset": 0.791,
-   "swept": 1.015,
-   "neutral_pre": 1.015,
-   "permissions": 1.015,
-   "sleep_end": 1.015,
-   "log_begun": 1.434,
-   "launch_mark": 1.564,
-   "verdict_cleared": 1.671,
-   "launch": 1.8,
-   "settle_end": 11.81,
-   "trigger": 11.962,
-   "end": 42.393,
-   "capture_mark": 42.54,
-   "pusher_joined": 42.54,
-   "log_ended": 42.792,
-   "log_written": 42.792,
-   "capture_extras": 42.792,
-   "db_pulled": 42.792,
-   "run_json": 42.852,
-   "judged": 42.872,
-   "verdict_pushed": 42.872,
-   "settled": 43.38,
-   "neutral_post": 43.38,
-   "terminated_post": 43.534
+   "terminated": 0.087,
+   "others_stopped": 0.187,
+   "reset": 0.656,
+   "swept": 0.834,
+   "neutral_pre": 0.834,
+   "permissions": 0.834,
+   "sleep_end": 0.834,
+   "log_begun": 1.238,
+   "launch_mark": 1.358,
+   "verdict_cleared": 1.474,
+   "launch": 1.588,
+   "settle_end": 11.593,
+   "trigger": 11.73,
+   "end": 42.14,
+   "capture_mark": 42.273,
+   "pusher_joined": 42.274,
+   "log_ended": 42.501,
+   "log_written": 42.501,
+   "capture_extras": 42.501,
+   "db_pulled": 42.502,
+   "run_json": 42.555,
+   "judged": 42.586,
+   "verdict_pushed": 42.587,
+   "settled": 43.097,
+   "neutral_post": 43.097,
+   "terminated_post": 43.231
   },
   "calls": {
    "_alive": {
     "n": 1,
-    "s": 0.245,
+    "s": 0.22,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "_run": {
     "n": 14,
-    "s": 2.351,
+    "s": 2.116,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "_tap_text": {
     "n": 42,
-    "s": 0.018,
+    "s": 0.012,
     "bg_n": 40,
-    "bg_s": 0.018
+    "bg_s": 0.011
    },
    "begin_log": {
     "n": 1,
-    "s": 0.419,
+    "s": 0.405,
     "bg_n": 0,
     "bg_s": 0.0
    },
@@ -101,19 +101,19 @@
    },
    "container": {
     "n": 6,
-    "s": 0.24,
+    "s": 0.221,
     "bg_n": 2,
     "bg_s": 0.0
    },
    "dismiss_stale_dialog": {
     "n": 1,
-    "s": 0.225,
+    "s": 0.178,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "end_log": {
     "n": 1,
-    "s": 0.252,
+    "s": 0.228,
     "bg_n": 0,
     "bg_s": 0.0
    },
@@ -125,25 +125,25 @@
    },
    "installed": {
     "n": 1,
-    "s": 0.115,
+    "s": 0.1,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "launch": {
     "n": 1,
-    "s": 0.129,
+    "s": 0.114,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "mark": {
     "n": 3,
-    "s": 0.428,
+    "s": 0.389,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "native_resolved": {
     "n": 2,
-    "s": 0.146,
+    "s": 0.117,
     "bg_n": 0,
     "bg_s": 0.0
    },
@@ -155,9 +155,9 @@
    },
    "peek": {
     "n": 40,
-    "s": 0.091,
+    "s": 0.083,
     "bg_n": 40,
-    "bg_s": 0.091
+    "bg_s": 0.083
    },
    "permissions": {
     "n": 1,
@@ -167,13 +167,13 @@
    },
    "push_verdict": {
     "n": 4,
-    "s": 0.108,
+    "s": 0.118,
     "bg_n": 2,
     "bg_s": 0.001
    },
    "reset_app": {
     "n": 1,
-    "s": 0.437,
+    "s": 0.358,
     "bg_n": 0,
     "bg_s": 0.0
    },
@@ -185,13 +185,13 @@
    },
    "snapshot": {
     "n": 1,
-    "s": 0.413,
+    "s": 0.407,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "terminate": {
     "n": 2,
-    "s": 0.254,
+    "s": 0.221,
     "bg_n": 0,
     "bg_s": 0.0
    }
@@ -200,7 +200,7 @@
   "clock_offset_s": null,
   "clock_offset_rtt_s": null,
   "log_phases": {
-   "boot": 4.835
+   "boot": 4.186
   }
  },
  "measure_from": "launch",
@@ -254,7 +254,8 @@
     }
    },
    "absent_on": {
-    "capacitor": "2026-11-13 \u2014 iOS has no headless mode, and src/index.ts's BackgroundFetch declares no registerHeadlessTask (as api-smoke.yaml, WO-002)."
+    "capacitor": "2026-11-13 \u2014 iOS has no headless mode, and src/index.ts's BackgroundFetch declares no registerHeadlessTask (as api-smoke.yaml, WO-002).",
+    "cordova": "2026-11-15 \u2014 iOS has no headless mode, and src/typescript/index.ts declares no registerHeadlessTask (as api-smoke.yaml, WO-002)."
    }
   },
   {
@@ -322,5 +323,5 @@
   }
  ],
  "year": 2026,
- "when": "2026-11-13 17:57:57"
+ "when": "2026-12-17 14:06:20"
 }

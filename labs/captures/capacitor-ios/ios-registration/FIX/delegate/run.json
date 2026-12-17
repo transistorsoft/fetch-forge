@@ -9,10 +9,10 @@
  "serial": "B1070F11-3B19-4148-A698-6634B89563D0",
  "evicted": [],
  "foreignTransistorApps": [],
- "native": "4.1.1-master-399765c",
+ "native": "4.1.1-master-ff3757b",
  "native_source": {
   "branch": "",
-  "commit": "399765cc89f03ccaec19464ea87f47c3f3d66f4d",
+  "commit": "ff3757b5313f0a7ab9234e4af6cdbcb1a5d3ab13",
   "dirty": "no",
   "marketing": "4.2.1",
   "build": "4201"
@@ -22,11 +22,11 @@
  "plugin": "default",
  "plugin_source": {
   "checkout": "capacitor/background-fetch",
-  "commit": "3fa169afc3cf4ec97b5f893c8d040e2017f01b0a",
+  "commit": "969ed289be62612b2bb3d04451a7dce926195298",
   "dirty": "no"
  },
  "device": {
-  "model": "Lab1",
+  "model": "Lab1-ios27.2",
   "os": "iOS 27.2"
  },
  "activity": "",
@@ -39,45 +39,45 @@
  },
  "timings": {
   "step_s": 15.6,
-  "t0": 1794790794.803,
+  "t0": 1797533961.642,
   "phases": {
-   "terminated": 0.113,
-   "others_stopped": 0.227,
-   "reset": 0.706,
-   "swept": 0.886,
-   "neutral_pre": 0.886,
-   "permissions": 0.886,
-   "sleep_end": 0.886,
+   "terminated": 0.087,
+   "others_stopped": 0.188,
+   "reset": 0.666,
+   "swept": 0.882,
+   "neutral_pre": 0.882,
+   "permissions": 0.882,
+   "sleep_end": 0.882,
    "log_begun": 1.287,
-   "launch_mark": 1.4,
-   "verdict_cleared": 1.517,
-   "launch": 1.633,
-   "settle_end": 9.638,
-   "trigger": 9.783,
-   "end": 15.159,
-   "capture_mark": 15.272,
-   "pusher_joined": 15.272,
-   "log_ended": 15.512,
-   "log_written": 15.513,
-   "capture_extras": 15.513,
-   "db_pulled": 15.513,
-   "run_json": 15.571,
-   "judged": 15.595,
-   "verdict_pushed": 15.595,
-   "settled": 16.1,
-   "neutral_post": 16.1,
-   "terminated_post": 16.249
+   "launch_mark": 1.409,
+   "verdict_cleared": 1.522,
+   "launch": 1.638,
+   "settle_end": 9.642,
+   "trigger": 9.76,
+   "end": 15.164,
+   "capture_mark": 15.296,
+   "pusher_joined": 15.296,
+   "log_ended": 15.547,
+   "log_written": 15.547,
+   "capture_extras": 15.547,
+   "db_pulled": 15.547,
+   "run_json": 15.608,
+   "judged": 15.639,
+   "verdict_pushed": 15.64,
+   "settled": 16.145,
+   "neutral_post": 16.145,
+   "terminated_post": 16.281
   },
   "calls": {
    "_alive": {
     "n": 1,
-    "s": 0.235,
+    "s": 0.241,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "_run": {
     "n": 14,
-    "s": 2.138,
+    "s": 2.124,
     "bg_n": 0,
     "bg_s": 0.0
    },
@@ -85,11 +85,11 @@
     "n": 15,
     "s": 0.003,
     "bg_n": 13,
-    "bg_s": 0.003
+    "bg_s": 0.002
    },
    "begin_log": {
     "n": 1,
-    "s": 0.401,
+    "s": 0.405,
     "bg_n": 0,
     "bg_s": 0.0
    },
@@ -101,19 +101,19 @@
    },
    "container": {
     "n": 6,
-    "s": 0.222,
+    "s": 0.219,
     "bg_n": 2,
     "bg_s": 0.0
    },
    "dismiss_stale_dialog": {
     "n": 1,
-    "s": 0.181,
+    "s": 0.215,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "end_log": {
     "n": 1,
-    "s": 0.24,
+    "s": 0.251,
     "bg_n": 0,
     "bg_s": 0.0
    },
@@ -125,7 +125,7 @@
    },
    "installed": {
     "n": 1,
-    "s": 0.114,
+    "s": 0.101,
     "bg_n": 0,
     "bg_s": 0.0
    },
@@ -137,13 +137,13 @@
    },
    "mark": {
     "n": 3,
-    "s": 0.37,
+    "s": 0.373,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "native_resolved": {
     "n": 2,
-    "s": 0.115,
+    "s": 0.118,
     "bg_n": 0,
     "bg_s": 0.0
    },
@@ -155,9 +155,9 @@
    },
    "peek": {
     "n": 13,
-    "s": 0.01,
+    "s": 0.011,
     "bg_n": 13,
-    "bg_s": 0.01
+    "bg_s": 0.011
    },
    "permissions": {
     "n": 1,
@@ -167,13 +167,13 @@
    },
    "push_verdict": {
     "n": 4,
-    "s": 0.119,
+    "s": 0.114,
     "bg_n": 2,
     "bg_s": 0.001
    },
    "reset_app": {
     "n": 1,
-    "s": 0.37,
+    "s": 0.365,
     "bg_n": 0,
     "bg_s": 0.0
    },
@@ -185,13 +185,13 @@
    },
    "snapshot": {
     "n": 1,
-    "s": 0.371,
+    "s": 0.4,
     "bg_n": 0,
     "bg_s": 0.0
    },
    "terminate": {
     "n": 2,
-    "s": 0.257,
+    "s": 0.223,
     "bg_n": 0,
     "bg_s": 0.0
    }
@@ -200,7 +200,7 @@
   "clock_offset_s": null,
   "clock_offset_rtt_s": null,
   "log_phases": {
-   "boot": 4.538
+   "boot": 4.33
   }
  },
  "measure_from": "launch",
@@ -242,5 +242,5 @@
   }
  ],
  "year": 2026,
- "when": "2026-11-15 20:00:10"
+ "when": "2026-12-17 13:59:37"
 }
