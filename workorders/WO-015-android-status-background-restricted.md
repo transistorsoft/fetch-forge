@@ -841,3 +841,7 @@ supersedes: []
     - A work order for these is offered, not written.
   - **The docs reach users only with `./forge publish docs`** (Chris's; WO-017's "Docs published" box tracks it). The live site is still the 2026-11-17 build, so its Cordova pages lack this order's catches. Yet a Cordova 7.3.0+ app that resolves 4.1.2 now sees `configure()` reject on Android when its background activity is restricted.
   - Still open here: the #583 reply. Status stays `verify`.
+- 2026-12-17 — **`@transistorsoft/background-fetch-types` 1.0.2 is on npm, with this order's JSDoc** (Chris: "Yes, prepare types 1.0.2").
+  - `./forge release types prepare 1.0.2` committed `85e90b5` "chore(release): 1.0.2", merged in `b8ef230`. `./forge release types tag 1.0.2` tagged that merge. Chris pushed master and the tag. The release workflow published 1.0.2 as `latest` at 13:45 EST, with SLSA provenance naming `b8ef230`.
+  - Capacitor and Cordova lock it (`npm update @transistorsoft/background-fetch-types`, which changed only `package-lock.json`, and both preflights pass): Capacitor `011b3cc`, merged in `969ed28`; Cordova `e285fe8`, merged in `8cf01d4`. This commit moves fetch-forge's three pointers there.
+  - Still open here: the #583 reply. Status stays `verify`.
