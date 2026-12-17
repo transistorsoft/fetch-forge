@@ -571,6 +571,60 @@ This is the transition hazard. Picture an app that combines a fetch plugin on Sw
     - React Native's pre-0.60 install docs: delete them, or mark them obsolete.
     - The one-channel rule in the RN, Capacitor and Flutter READMEs and in docforge.
 
+- 2026-12-17 — **The one-package-manager rule reaches the React Native and Capacitor READMEs, all four CHANGELOGs and
+  docforge; the geolocation "stay on 4.4.2 / 8.1.4 / 7.3.1 / 1.7.0" warnings are corrected** (the last two "Still to
+  do" items of the 2026-12-16 entry). Chris approved the plan "as recommended".
+  - **Decisions (Chris):**
+    - **D-1 (a): correct the stale geolocation statements in this change:** Cordova's README (`:66` and `:68`) and the
+      released CHANGELOG entries (4.5.0, 8.2.0, 7.4.0, 2.0.0). `react-native-background-geolocation` 5.9.0,
+      `@transistorsoft/capacitor-background-geolocation` 9.8.0, `cordova-background-geolocation-lt` 5.6.0 (all
+      2026-11-19) and `flutter_background_geolocation` 5.10.0 (2026-11-23) require TSLocationManager 4.9, whose podspec
+      takes TSBackgroundFetch `>= 4.2.1, < 5.0` and whose `Package.swift` takes `from: "4.2.1"`. TSLocationManager's
+      podspecs 4.5.2–4.8.3 take `~> 4.1.0`, and its 4.8.3 `Package.swift` `.upToNextMinor(from: "4.1.0")`. Read in
+      the bg-forge tags.
+    - **D-2 (a): four install docs stay without the rule:** React Native's `docs/INSTALL-AUTO-IOS.md`, Capacitor's and
+      Flutter's `help/INSTALL-IOS.md`, and Cordova's `docs/INSTALL_CAPACITOR.md`. Nothing links to the first three,
+      Cordova's README carries the rule just above its link to the fourth, and all four give CocoaPods-only steps.
+  - **Change**, on branch `docs/WO-001-one-package-manager` in each plugin, each merged `--no-ff` into its local master:
+    - react-native `f8c4c55`, merge `0b93710`: README `### iOS: one package manager`; CHANGELOG.
+    - capacitor `207aa97`, merge `58a1994`: README `### iOS: one package manager`, above the WO-017 comment and the
+      Android section, which are untouched; CHANGELOG.
+    - cordova `5b2885c`, merge `a574d56`: README `:66` and `:68` rewritten as the rule and
+      `cordova-background-geolocation-lt` 5.6.0 or later; CHANGELOG.
+    - flutter `0f44e5e`, merge `2620274`: CHANGELOG only (the README has no install section).
+    - fetch-forge `ae20fea`, merge `70fd20c`: the docforge partial `ios-one-package-manager.md`, under a "One package
+      manager" heading after the CocoaPods step of the React Native (its React Native tab), Capacitor, Cordova, Flutter
+      and native Swift setup pages, and with no heading on the native hub. Each plugin page names its geolocation
+      version; the two native pages say TSLocationManager 4.9 or later, through the same package manager.
+    - Each `## Unreleased` entry names the geolocation version that works with the plugin's 4.5.0 / 8.2.0 / 7.4.0 /
+      2.0.0 and later, keeps the released entry's `pod update TSLocationManager TSBackgroundFetch` step (Cordova's
+      had none), and corrects the "stay on" line. React Native's also corrects 4.5.0's "don't use Swift Package Manager
+      app mode with `react-native-background-geolocation`": that plugin has shipped `ios/Package.swift` since 5.9.0.
+  - **Tests:**
+    - `./forge docs site` from master `70fd20c`, exported: exit 0, no warnings, the same three INFO anchor lines as
+      before.
+    - The page checker, on all six pages: the rule and the page's own sentence once each, no `{{>` left, after the
+      specs-repo step and before Background Modes; `####` in the React Native tab on that page, `###` on the others, no
+      heading on the hub. Against the build from before this change, it fails every page.
+    - Versions re-read 2026-12-17 on npm and pub.dev: the latest are 5.10.0, 9.10.0, 5.7.0 and 5.11.0. Manifests read
+      at the bg-forge tags 5.8.2/5.9.0, 9.7.2/9.8.0, 5.5.1/5.6.0/5.7.0 and 5.9.2/5.10.0. Trunk has TSLocationManager
+      4.9.1 and TSBackgroundFetch 4.2.1, so a cordova-ios 7 app with `cordova-background-geolocation-lt` 5.6.x
+      resolves both there.
+    - One TSBackgroundFetch with each geolocation plugin, PROVEN by bg-forge on 2026-11-18, on the branches that became
+      those releases, with no duplicate-class warning: WO-189 (React Native, Swift Package Manager app mode), WO-194
+      (Capacitor and Flutter, each package manager), WO-195 (cordova-ios 8). The later releases, on TSLocationManager
+      4.10.0, weren't built again: INFERRED the same, from the same dependency declarations.
+  - **Pushed** 2026-12-17 08:39, from this Mac: the Capacitor, Cordova and fetch-forge masters, with these merges. The
+    React Native and Flutter masters are unpushed.
+  - **Verification: the docs box stays unticked** until the React Native and Flutter masters are pushed and
+    `./forge publish docs` has run. Then the READMEs with an install section, the four CHANGELOGs and docforge carry
+    both the one-channel rule and the freeze notice.
+  - **Still to do:**
+    - Push the React Native and Flutter masters (Chris), run `./forge publish docs`, and tick the docs box.
+    - Bump fetch-forge's submodule pointers: React Native, Capacitor, Cordova and Flutter are behind their masters.
+    - From the 2026-12-16 entry: the first TSBackgroundFetch in `Specs` (still `b000cc9`, none) and the Expo docs
+      that follow it; React Native's pre-0.60 install docs.
+
 ## Appendix A: React Native `ios/Package.swift` (PROVEN in experiment A on RN 0.88.1)
 
 The React Native paths are relative to the autolinking symlink `<app>/ios/build/generated/autolinking/libs/RNBackgroundFetch`, not to the file's real location; react-native-safe-area-context 5.11.1 uses the same pattern. The package name and product name must equal the SwiftName (`swiftpmConfig.name`). React Native's remote SwiftPM mode (`RN_SPM_REMOTE_URL`) is expected to break these paths: **NOT TESTED**.
