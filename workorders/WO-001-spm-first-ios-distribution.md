@@ -624,6 +624,33 @@ This is the transition hazard. Picture an app that combines a fetch plugin on Sw
     - Bump fetch-forge's submodule pointers: React Native, Capacitor, Cordova and Flutter are behind their masters.
     - From the 2026-12-16 entry: the first TSBackgroundFetch in `Specs` (still `b000cc9`, none) and the Expo docs
       that follow it; React Native's pre-0.60 install docs.
+- 2026-12-17 — **The Expo plugin's release gate is open: `Specs` holds TSBackgroundFetch 4.2.1** (Chris: "Backfill
+  4.2.1", then "pushed").
+  - **The backfill.** Chris pushed 4.2.1's podspec, from tag `4.2.1` (`399765c`), to `transistorsoft/Specs` with
+    `pod repo push transistorsoft … --no-overwrite`: `a043bfc` "[Add] TSBackgroundFetch (4.2.1)". The 2026-12-16
+    entry's other route, releasing the next TSBackgroundFetch first, would have shipped no iOS change: nothing under
+    `ios/`, `versioning/`, the podspec or `Package.swift` has changed since `4.2.1`.
+  - **Before the push (MEASURED):**
+    - The tag's podspec, as `pod ipc spec` JSON, equals trunk's 4.2.1 key for key.
+    - The release asset `ios/4.2.1/TSBackgroundFetch.xcframework.zip` hashes to `93e8b3ac…844e`: 4.2.1's
+      `Package.swift` checksum, and GitHub's digest for the asset. It holds the `LICENSE` the podspec names.
+    - `pod spec lint --skip-import-validation --allow-warnings` passed.
+  - **The gate, re-run (MEASURED):** a copy of the 2026-12-15 entry's SDK 54 fetch-only app (expo 54.0.36,
+    React Native 0.81.5), with the plugin packed from React Native master `0b93710` after `npm run build`. (A bare
+    `npm pack` leaves `expo/plugin/build/` out: the release workflow builds it in `prepublishOnly`.)
+    - `expo prebuild --clean` wrote the TSBackgroundFetch entry to `apple.extraPods`.
+    - `pod install` with an empty `CP_HOME_DIR`, so CocoaPods cloned `Specs` from GitHub at `a043bfc`: exit 0,
+      TSBackgroundFetch 4.2.1 under `https://github.com/transistorsoft/Specs.git` in SPEC REPOS. No "Unable to find
+      a specification", and no "Found multiple specifications": a per-pod `:source` reads that repo alone.
+    - Not run, as before: a Simulator build, SDK 50, SDK 58, a device.
+  - **The 4.2.1 backfill's cost.** An app whose Podfile lists both sources (Specs first, then trunk) now gets
+    CocoaPods' "Found multiple specifications" for 4.2.1 (WO-217 mechanic 3). It resolves to the same podspec.
+  - **The Expo docs:** SDK 50 ignores the plugin's entry (bg-forge WO-217: its autolinking reads `extraPods` from
+    `expo-build-properties`' entry in the app config). docforge's Expo tab and React Native's `docs/INSTALL-EXPO.md`
+    say so, with the entry to add by hand; the CHANGELOG entry already did. SDK 51 and later need no entry.
+    `INSTALL-EXPO.md` ships with 4.5.2, on its release branch.
+  - **Still to do:** release React Native 4.5.2; `./forge publish docs` and the docs box; React Native's pre-0.60
+    install docs.
 
 ## Appendix A: React Native `ios/Package.swift` (PROVEN in experiment A on RN 0.88.1)
 
