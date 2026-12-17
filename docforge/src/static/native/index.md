@@ -26,5 +26,11 @@ With CocoaPods, add Transistor Software's specs repo and CocoaPods trunk at the 
 
 {{> ios-podfile-specs-source.md}}
 
+{{> ios-one-package-manager.md}}
+
+TSLocationManager, the background-geolocation SDK, gets TSBackgroundFetch too, through either package manager: add
+the two through the same one. Use TSLocationManager 4.9 or later: its earlier versions require TSBackgroundFetch 4.1
+or earlier.
+
 Detailed setup lives in each language section — see [Swift Setup](../ios/setup.md) or
 [Kotlin Setup](../android/setup.md).

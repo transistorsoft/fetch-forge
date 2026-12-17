@@ -28,6 +28,14 @@ At the top of the same `Podfile`, add Transistor Software's specs repo and Cocoa
     To use the `BackgroundFetch.shared` Swift API shown in these docs, install via **Swift
     Package Manager**.
 
+### One package manager
+
+{{> ios-one-package-manager.md}}
+
+TSLocationManager, the background-geolocation SDK, gets TSBackgroundFetch too, through either package manager: add
+the two through the same one. Use TSLocationManager 4.9 or later: its earlier versions require TSBackgroundFetch 4.1
+or earlier.
+
 ## Background Modes
 
 {{> ios-background-modes.md}}
