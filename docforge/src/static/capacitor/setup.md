@@ -31,6 +31,14 @@ of `ios/App/Podfile`:
 
 Then run `npx cap sync ios`, which runs `pod install`.
 
+### One package manager
+
+{{> ios-one-package-manager.md}}
+
+`@transistorsoft/capacitor-background-geolocation` gets TSBackgroundFetch too: use its 9.8.0 or later. Like this
+plugin, it supports both Swift Package Manager and CocoaPods, so your iOS project installs the two plugins the same
+way. Its earlier versions require TSBackgroundFetch 4.1 or earlier, which this plugin no longer accepts.
+
 ### Background Modes
 
 {{> ios-background-modes.md}}

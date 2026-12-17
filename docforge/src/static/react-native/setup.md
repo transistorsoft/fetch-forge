@@ -32,6 +32,14 @@
     cd ios && pod install
     ```
 
+    #### One package manager
+
+    {{> ios-one-package-manager.md}}
+
+    `react-native-background-geolocation` gets TSBackgroundFetch too: use its 5.9.0 or later. From 5.9.0 it ships
+    `ios/Package.swift`, so in React Native's Swift Package Manager app mode both plugins share one TSBackgroundFetch.
+    Its earlier versions require TSBackgroundFetch 4.1 or earlier, which this plugin no longer accepts.
+
     #### Background Modes
 
     {{> ios-background-modes.md}}

@@ -35,6 +35,14 @@ Then run:
 cd ios && pod install
 ```
 
+### One package manager
+
+{{> ios-one-package-manager.md}}
+
+`flutter_background_geolocation` gets TSBackgroundFetch too: use its 5.10.0 or later. Like this plugin, it ships a
+`Package.swift`, so with Swift Package Manager on, both plugins build as Swift packages. Its earlier versions require
+TSBackgroundFetch 4.1 or earlier, which this plugin no longer accepts.
+
 ### Background Modes
 
 {{> ios-background-modes.md}}

@@ -32,6 +32,14 @@ CocoaPods trunk at the top of `ios/App/Podfile`:
 
 Then run `npx cap sync ios`.
 
+### One package manager
+
+{{> ios-one-package-manager.md}}
+
+`cordova-background-geolocation-lt` gets TSBackgroundFetch too: use its 5.6.0 or later. From 5.6.0 it builds as a
+Swift package on cordova-ios 8, like this plugin, so the app gets one TSBackgroundFetch. Its earlier versions require
+TSBackgroundFetch 4.1 or earlier, which this plugin no longer accepts.
+
 ### Background Modes
 
 {{> ios-background-modes.md}}
