@@ -812,27 +812,32 @@ supersedes: []
   - **4.1.2 now ships from native master `3aa1d21`** (local): beyond `ff3757b` it changes only `CHANGELOG-Android.md`, nothing under `android/` (`git diff --stat`). The "After 4.1.2" box's swept label stays `4.1.1-master-ff3757b` (INFERRED, as for the version bump, above).
   - Types 1.0.2 names tsbackgroundfetch 4.1.2, so it ships after it. Status stays `verify`.
 - 2026-12-17 — **tsbackgroundfetch 4.1.2 is on Maven Central** (Chris: "Yes, publish it"). The "After 4.1.2" box is ticked.
-  - `./forge publish native android --bump patch` released it from native master `3aa1d21`, in this worktree's clone. `scripts/publish-android.sh` did the following:
+  - `./forge publish native android --bump patch` released it from native master `3aa1d21`, on the branch `release/android-4.1.2` in this worktree's clone. `scripts/publish-android.sh` did the following:
     - committed `5514b98` "Release 4.1.2": `VERSION_NAME` 4.1.2, `VERSION_CODE` 4011, and `## Unreleased` stamped `## 4.1.2 &mdash; 2026-12-17`;
     - ran the unit tests (59 of 59) and `assembleRelease`;
     - published, closed and released the Sonatype staging repository;
-    - tagged `5514b98` `android/4.1.2` (annotated, 11:02 EST). It is the first Android tag: the bare `X.Y.Z` tags are iOS's.
-  - Native master is `5514b98` (local, fast-forwarded). It and the tag are unpushed. This commit moves fetch-forge's pointer from `3aa1d21` to `5514b98`.
+    - tagged `5514b98` `android/4.1.2` (annotated, 11:02 EST). It is the first `android/` tag, not the first Android one. The bare `4.1.0` is Android 4.1.0's: an annotated "Release 4.1.0" on `bd34236`, which the script made before `4bf3b35` gave its tags the prefix. The other bare 4.x tags are iOS's, and Android 4.1.1 (`351ba84`) has none.
+  - The main checkout's native master is `5514b98`, fast-forwarded from that branch. It and the tag are unpushed. This commit moves fetch-forge's pointer from `3aa1d21` to `5514b98`.
   - **The AAR is the swept one** (MEASURED; 2026-12-16 inferred it):
     - Before the publish, a scratch build gave an AAR byte-identical to the swept label `4.1.1-master-ff3757b`'s (`cmp`). It built `3aa1d21` at 4.1.2 with JDK 21.0.9 and Gradle 8.10, every task executed.
     - The release's own `assembleRelease` AAR has the same sha256.
-  - **Central served it at 12:48 EST,** about 1 h 45 min after the tag.
-    - When Chris looked, 49 minutes in, Sonatype's Portal read "Publishing", not "Validated". So the script's release call publishes the deployment, which the release audit could only infer.
-    - `maven-metadata.xml` on `repo1.maven.org`: `latest` and `release` 4.1.2.
+  - **On Central:**
+    - `maven-metadata.xml` on `repo1.maven.org` lists 4.1.2 as `latest` and `release` from 12:48 EST (`lastUpdated` 17:48:15 UTC), about 1 h 45 min after the tag. Until then a `4.1.+` app could not resolve it.
+    - The 4.1.2 files are dated 16:05 UTC (`Last-Modified`), three minutes after the release call. Yet the AAR still answered 404 at 11:31 and 11:52 EST. It was served by 12:49; when it was first served is not known.
+    - Sonatype's Portal read "Publishing", not "Validated", when Chris looked 49 minutes in. With the files' date, that says the script's release call published the deployment, with no hand in the Portal (INFERRED).
     - The AAR downloaded from Central: sha256 `b0541c7e7cf16c8a067fea33492261a6244d2f23b01f08cb5c98a6d299ba9ca2`, byte-identical to the swept label's. Its `.sha1` and `.md5` match. The POM names `com.transistorsoft:tsbackgroundfetch:4.1.2`, packaging `aar`.
     - A consumer asking for `4.1.+` (`dependencyInsight --refresh-dependencies`): `com.transistorsoft:tsbackgroundfetch:4.1.+ -> 4.1.2`.
   - **Types 1.0.2 is unblocked** (2026-12-16: it ships after 4.1.2). Chris: "Yes, prepare types 1.0.2".
-  - **The #583 draft** now says 4.1.2 is published. Its "Until then" section becomes "What you can do now": rebuild and read `status()`, because React Native's `configure()` resolves `STATUS_AVAILABLE` until the plugin release. Posting it is Chris's.
+  - **The #583 draft** now says 4.1.2 is published, and its opening says it is 4.1.1's `status()` that checks nothing. Its "Until then" section becomes "What you can do now": rebuild and read `status()`, because React Native's `configure()` resolves `STATUS_AVAILABLE` until the plugin release. Posting it is Chris's.
   - **Outside this order, not folded in: `scripts/publish-android.sh`, before the next Android release** (lines at `5514b98`). None of these touched 4.1.2: no `android/*` tag existed before it, and the changelog had `## Unreleased`.
-    1. The changelog generator looks for the last `android/*` tag, but strips `android/` and tests the bare `X.Y.Z` (`:206-209`), which is an iOS tag or none. There is no bare `4.1.2`, so the next release skips generation ("No reachable tag found").
+    1. The changelog generator looks for the last `android/*` tag, but strips `android/` and tests the bare `X.Y.Z` (`:206-209`), which is iOS's tag of that number, or none. There is no bare `4.1.2`, so the next release skips generation ("No reachable tag found").
     2. Hidden by 1: it counts only `- ` entries under `## Unreleased` (`:225`), and this changelog writes `* `. Once 1 finds a tag, the generator adds commit subjects to hand-written entries.
-    3. Hidden by 1: it writes the changelog (`:275`) before its only `--dry-run` check (`:280`), so a dry run changes the file. A real run opens `$EDITOR` (`:281`).
-    4. The stamp leaves no `## Unreleased` behind (`:307`). Without one, `stamp_changelog` returns (`:295-298`) before its commit (`:313`). The release still bumps the version, tests, builds and publishes from the working tree. Then it tags the commit before the bump (`:353`) and leaves the bump uncommitted. The body says "Without that heading it stamps nothing"; it does not say the rest. Until this is fixed, the next Android change adds `## Unreleased` with its line.
-    5. The preview that `forge help` and CLAUDE.md give, `./forge publish native android --dry-run`, stops at the flag check (`:74-77`). It needs `--bump`, `--no-bump`, `--version` or `--snapshot`, and forge passes its arguments through unchanged (`forge:167`).
+    3. Hidden by 1: the subjects it adds. It lists every commit since the tag, iOS ones included (`:235`, no path). It drops every subject that starts with `fix` (`:236`), so the `fix(android): …` entries go, and labels the rest `[Android]` (`:237`). Over 4.1.1 to 4.1.2 (`351ba84..5514b98`), it would have dropped all four `fix(android)` subjects, and labelled `[Android]` ten that are not Android's: iOS, docs, chore and example commits.
+    4. Hidden by 1: it writes the changelog (`:275`) before its only `--dry-run` check (`:280`), so a dry run changes the file. A real run opens `$EDITOR` (`:281`).
+    5. The stamp leaves no `## Unreleased` behind (`:307`). Without one, `stamp_changelog` returns (`:295-298`) before its commit (`:313`). The release still bumps the version, tests, builds and publishes from the working tree. Then it tags the commit before the bump (`:353`) and leaves the bump uncommitted. The body says "Without that heading it stamps nothing"; it does not say the rest. Two ways in:
+       - the next release, unless the next Android change adds `## Unreleased` with its line;
+       - a `--bump` retry of a release that failed after its "Release" commit, which comes before the tests (`:313`, `:324`). It bumps again, publishes the next version and skips the failed one. Only `--no-bump` retries it cleanly.
+    6. The preview that `forge help publish` and CLAUDE.md give, `./forge publish native android --dry-run`, stops at the flag check (`:74-77`). It needs `--bump`, `--no-bump`, `--version` or `--snapshot`, and forge passes its arguments through unchanged (`forge:167`).
     - A work order for these is offered, not written.
+  - **The docs reach users only with `./forge publish docs`** (Chris's; WO-017's "Docs published" box tracks it). The live site is still the 2026-11-17 build, so its Cordova pages lack this order's catches. Yet a Cordova 7.3.0+ app that resolves 4.1.2 now sees `configure()` reject on Android when its background activity is restricted.
   - Still open here: the #583 reply. Status stays `verify`.
