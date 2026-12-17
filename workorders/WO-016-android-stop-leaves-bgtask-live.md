@@ -370,3 +370,7 @@ Each of these is its own work order if wanted:
   - **4.1.2 is not published yet:** Central's latest is 4.1.1 (checked 2026-12-16). Publishing it is Chris's; WO-015's "After 4.1.2" box checks Central.
 
   Every Verification box is ticked: status `done`.
+- 2026-12-16 — **Its CHANGELOG entry reconciled for 4.1.2** (WO-017's Log: "reconcile the two at the release"): native `5df3449`, merged in `3aa1d21`.
+  - Outside headless mode, the stopped run stays open for the app's `finish(taskId)` until 5 s after the SDK hands the app its timeout (WO-017's grace).
+  - A run still open when the next run of its taskId starts is released then.
+  - WO-017's entry no longer compares with this one.
