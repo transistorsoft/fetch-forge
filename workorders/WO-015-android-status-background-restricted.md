@@ -803,3 +803,11 @@ supersedes: []
     - The AAR carries no version string: none in its `AndroidManifest.xml` or `classes.jar`, and its entries are dated 1980 (MEASURED).
     - So a 4.1.2 built from `ff3757b`'s `android/` with the same toolchain should read the same; the version bump changes only `android/versioning/` (INFERRED).
   - Still open here: that box (Chris's release) and the #583 reply. Status stays `verify`.
+- 2026-12-16 — **The types carry the `configure()` sentence that the plan's D6 held for their release** (the plan's D6, above: "the other doc sentences with each package's release"). Chris: "Yes, draft all", to "Draft the types notes and the two 4.1.2 doc fixes for your review?"; committed at his "Commit the working tree changes".
+  - `types/background-fetch` `e961f9e` (branch `docs/4.1.2-notes`), merged in `7130ba7`:
+    - `configure()`'s Android paragraph, after docforge's (`a701a98`). It adds that React Native up to 4.5.1 and Capacitor up to 8.2.0 resolve `STATUS_AVAILABLE` there, and that `status()` reads `STATUS_DENIED` once the app builds with 4.1.2.
+    - The `configure()` examples catch the rejection, in docforge's forms (`a701a98`, `a86ae39`, `9a3ce56`).
+    - The types CHANGELOG lists both under `## Unreleased`.
+  - **Checked:** three reviewers and three adversarial verifiers read every new or changed sentence (39: the types', `CHANGELOG-Android.md`'s and the frozen-page text's) against the native code at `ff3757b` and at 4.1.1 (`351ba84`), and against each bridge's released and master code. All 10 findings were wording, and all were applied. `npm run build` and `check-entry.js` pass, and the 13 TypeScript examples in the two changed files, `src/BackgroundFetch.ts` and `src/interfaces.ts`, type-check with `tsc --strict` (MEASURED).
+  - **4.1.2 now ships from native master `3aa1d21`** (local): beyond `ff3757b` it changes only `CHANGELOG-Android.md`, nothing under `android/` (`git diff --stat`). The "After 4.1.2" box's swept label stays `4.1.1-master-ff3757b` (INFERRED, as for the version bump, above).
+  - Types 1.0.2 names tsbackgroundfetch 4.1.2, so it ships after it. Status stays `verify`.
