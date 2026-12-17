@@ -102,6 +102,36 @@
     !!! warning
         A task identifier can be any string you wish, but it **must** be prefixed with `com.transistorsoft.`.
 
+    <!-- (WO-001) SDK 50's expo-modules-autolinking 1.10.x reads extraPods from expo-build-properties' entry in the app config, not from ios/Podfile.properties.json, where the config plugin writes it (bg-forge WO-217). -->
+    ### Expo SDK 50: the specs repo
+
+    CocoaPods trunk has taken no new versions since December 2, 2026, so TSBackgroundFetch releases after 4.2.1 are published to Transistor Software's specs repo. From plugin 4.5.2, the config plugin adds that repo for TSBackgroundFetch during `expo prebuild`: Expo SDK 51 and later need nothing more.
+
+    Expo SDK 50 ignores the plugin's entry and stays on TSBackgroundFetch 4.2.1. To take a later release, add the entry yourself, to [`expo-build-properties`](https://docs.expo.dev/versions/latest/sdk/build-properties/)' `ios.extraPods`:
+
+    ```json hl_lines="5-17"
+    {
+      "expo": {
+        "plugins": [
+          "react-native-background-fetch",
+          [
+            "expo-build-properties",
+            {
+              "ios": {
+                "extraPods": [
+                  {
+                    "name": "TSBackgroundFetch",
+                    "source": "https://github.com/transistorsoft/Specs.git"
+                  }
+                ]
+              }
+            }
+          ]
+        ]
+      }
+    }
+    ```
+
     ### Prebuild
 
     You must rebuild for the added plugins to be evaluated.
