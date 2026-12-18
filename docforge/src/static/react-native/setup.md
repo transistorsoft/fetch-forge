@@ -20,17 +20,29 @@
 
     ### iOS Setup
 
-    #### CocoaPods
+    #### Package manager
 
-    At the top of `ios/Podfile`, add Transistor Software's specs repo and CocoaPods trunk:
+    CocoaPods is React Native's default. Its Swift Package Manager app mode (`npx react-native spm`) is experimental
+    and opt-in in React Native 0.87 and 0.88; this plugin supports it from 4.5.0.
 
-    {{> ios-podfile-specs-source.md}}
+    === "Swift Package Manager (SPM)"
 
-    Then install the pods:
+        Nothing to add. The plugin ships `ios/Package.swift`, which autolinking uses as it is, and Xcode resolves
+        TSBackgroundFetch from
+        [`transistorsoft/transistor-background-fetch`](https://github.com/transistorsoft/transistor-background-fetch)
+        (4.2.0 or any later 4.x). Your `ios/Podfile` needs neither `source` line. Verified on React Native 0.88.1.
 
-    ```bash
-    cd ios && pod install
-    ```
+    ===+ "CocoaPods"
+
+        At the top of `ios/Podfile`, add Transistor Software's specs repo and CocoaPods trunk:
+
+        {{> ios-podfile-specs-source.md}}
+
+        Then install the pods:
+
+        ```bash
+        cd ios && pod install
+        ```
 
     #### One package manager
 
