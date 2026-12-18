@@ -21,15 +21,29 @@
 
 ## iOS Setup
 
-### CocoaPods
+### Package manager
 
-Skip this step if your iOS project uses Swift Package Manager, the default for new apps since Capacitor 8. If it
-uses CocoaPods (it has an `ios/App/Podfile`), add Transistor Software's specs repo and CocoaPods trunk at the top
-of `ios/App/Podfile`:
+Since Capacitor 8, new apps use Swift Package Manager: `npx cap add ios` creates `ios/App/CapApp-SPM/` and no
+`Podfile`. An app created with Capacitor 7 or earlier keeps CocoaPods after the upgrade: it has an `ios/App/Podfile`.
 
-{{> ios-podfile-specs-source.md}}
+=== "Swift Package Manager (SPM)"
 
-Then run `npx cap sync ios`, which runs `pod install`.
+    Nothing to add. The plugin ships a `Package.swift`: `npx cap sync ios` adds it to
+    `ios/App/CapApp-SPM/Package.swift`, and Xcode resolves TSBackgroundFetch from
+    [`transistorsoft/transistor-background-fetch`](https://github.com/transistorsoft/transistor-background-fetch)
+    (4.2.0 or any later 4.x). No `Podfile`, no `pod install`, no specs repo.
+
+    ```bash
+    npx cap sync ios
+    ```
+
+=== "CocoaPods"
+
+    At the top of `ios/App/Podfile`, add Transistor Software's specs repo and CocoaPods trunk:
+
+    {{> ios-podfile-specs-source.md}}
+
+    Then run `npx cap sync ios`, which runs `pod install`.
 
 ### One package manager
 
