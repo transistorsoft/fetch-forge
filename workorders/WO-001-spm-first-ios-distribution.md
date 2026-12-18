@@ -651,6 +651,27 @@ This is the transition hazard. Picture an app that combines a fetch plugin on Sw
     `INSTALL-EXPO.md` ships with 4.5.2, on its release branch.
   - **Still to do:** release React Native 4.5.2; `./forge publish docs` and the docs box; React Native's pre-0.60
     install docs.
+- 2026-12-18 — **Customers get the specs repo's CDN, `https://specs.transistorsoft.com/`** (bg-forge WO-217: a
+  workflow in `transistorsoft/Specs` rebuilds it on every push to master; live and smoke-tested today).
+  - **Changed:** the `source` line in docforge's Podfile partial, the plugin READMEs and install docs (React Native,
+    Cordova's Capacitor page, Capacitor, Flutter), the Expo SDK 50 `extraPods` entry (docforge, `INSTALL-EXPO.md`),
+    and the Expo config plugin's `SPECS_REPO` (React Native `fix/WO-001-specs-cdn`, an Unreleased CHANGELOG line).
+    Each gains a note: the git URL keeps working; to move, swap the line and run `pod update TSBackgroundFetch`
+    once. Released CHANGELOG entries keep the git URL. Publishing is unchanged: `pod repo push transistorsoft`.
+  - **`native/specs`:** `transistorsoft/Specs` is now a submodule, as in bg-forge.
+  - **Measured** (CocoaPods 1.16.2, a scratch copy of the Capacitor example's `App.xcodeproj`):
+    - CDN + trunk: exit 0, TSBackgroundFetch 4.2.1 under `https://specs.transistorsoft.com/` in SPEC REPOS, and
+      "Found multiple specifications for `TSBackgroundFetch (4.2.1)`" (trunk holds the same 4.2.1; the docs now say
+      it is harmless).
+    - git URL → CDN in the Podfile: `pod install` keeps SPEC REPOS on the git URL; `pod update TSBackgroundFetch`
+      moves it ("source changed to `https://specs.transistorsoft.com/`").
+    - A per-pod `:source` (Expo's `extraPods`) changed from the git URL to the CDN: a plain `pod install` moves it,
+      and prints no "Found multiple specifications". The Expo notes say so; they need no `pod update`.
+  - **Measured, Expo:** a scratch copy of React Native's `example/expo` (expo 54.0.38, React Native 0.81.5), with
+    the plugin built from the branch (`npm run build:expo`) and linked as `file:`. `expo prebuild --platform ios`
+    wrote `{"name":"TSBackgroundFetch","source":"https://specs.transistorsoft.com/"}` to `apple.extraPods`;
+    `pod install` completed (78 pods), TSBackgroundFetch 4.2.1 under `https://specs.transistorsoft.com/` in SPEC
+    REPOS, no "Found multiple specifications". Not run: a Simulator build, SDK 50, a device.
 
 ## Appendix A: React Native `ios/Package.swift` (PROVEN in experiment A on RN 0.88.1)
 
