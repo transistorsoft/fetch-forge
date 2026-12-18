@@ -23,3 +23,6 @@
 [submodule "assets"]
 	path = assets
 	url = https://github.com/transistorsoft/assets.git
+[submodule "native/specs"]
+	path = native/specs
+	url = https://github.com/transistorsoft/Specs.git

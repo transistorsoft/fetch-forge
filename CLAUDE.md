@@ -1,13 +1,15 @@
 # Fetch Forge — Background Fetch SDK monorepo
 
 One repo for Transistor Software's Background Fetch SDK ecosystem.
-5 git submodules organised by platform, with a central `forge` CLI.
+8 git submodules (6 SDK packages, `native/specs`, `assets`), with a central `forge` CLI.
 
 ## Repo map
 
 ```
 native/background-fetch/       Native iOS + Android core — TSBackgroundFetch
                                (CocoaPods podspec + SPM Package.swift + Android Gradle/Maven)
+native/specs/                  transistorsoft/Specs: the CocoaPods specs repo iOS releases go to,
+                               trunk being read-only (CDN: https://specs.transistorsoft.com/)
 types/background-fetch/        Shared TypeScript types (@transistorsoft/background-fetch-types)
 react-native/background-fetch/ React Native SDK
 cordova/background-fetch/      Cordova plugin
@@ -143,6 +145,10 @@ Scripts live at `native/background-fetch/scripts/`:
     TSLocationManager. Trunk has been read-only since 2026-12-02. Only `--no-cocoapods` turns the
     push off; `--push-cocoapods` changes nothing. A push is public at once, and `--no-overwrite`
     refuses to replace a published version.
+  - **Customers use the repo's CDN,** `source 'https://specs.transistorsoft.com/'` (Expo `extraPods`
+    too): a workflow in the Specs repo (`native/specs`, `.github/workflows/cdn.yml`) rebuilds it on
+    every push to master. The git URL serves the same podspecs and keeps working; maintainers still
+    push with `pod repo push transistorsoft`, not from the `native/specs` checkout.
   - **Once per machine:** `pod repo add transistorsoft https://github.com/transistorsoft/Specs.git`.
     Unless `--no-cocoapods` is passed, the script stops at startup if the repo isn't added under
     that HTTPS URL, or if `git push --dry-run` to it fails (GitHub credentials).
