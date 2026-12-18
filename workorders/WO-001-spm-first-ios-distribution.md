@@ -672,6 +672,10 @@ This is the transition hazard. Picture an app that combines a fetch plugin on Sw
     wrote `{"name":"TSBackgroundFetch","source":"https://specs.transistorsoft.com/"}` to `apple.extraPods`;
     `pod install` completed (78 pods), TSBackgroundFetch 4.2.1 under `https://specs.transistorsoft.com/` in SPEC
     REPOS, no "Found multiple specifications". Not run: a Simulator build, SDK 50, a device.
+  - **The migration note is dropped** (Chris, the same day): the git URL was in the docs for only a few days before
+    the CDN. The "Already using `source 'https://github.com/transistorsoft/Specs.git'`?" paragraph and the Expo
+    notes' equivalent are gone from docforge and the plugin docs. Released CHANGELOG entries and React Native's
+    Unreleased line (the plugin's own 4.5.2 entry) still name the git URL.
 
 ## Appendix A: React Native `ios/Package.swift` (PROVEN in experiment A on RN 0.88.1)
 
