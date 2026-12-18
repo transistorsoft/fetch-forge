@@ -19,18 +19,51 @@
 
 ## iOS Setup
 
-### CocoaPods
+### Package manager
 
-cordova-ios 8 builds the plugin with Swift Package Manager, which gets every TSBackgroundFetch release from GitHub:
-skip this step. On cordova-ios 7 and older, CocoaPods stays on TSBackgroundFetch 4.2.1, the last version on
-CocoaPods trunk: move to cordova-ios 8 for later versions.
+Your cordova-ios version picks the package manager: there is nothing to choose. `cordova platform ls` shows the
+version.
 
-In a Capacitor app that uses CocoaPods (it has an `ios/App/Podfile`), add Transistor Software's specs repo and
-CocoaPods trunk at the top of `ios/App/Podfile`:
+=== "cordova-ios 8 (SPM)"
 
-{{> ios-podfile-specs-source.md}}
+    Nothing to add. cordova-ios 8 builds the plugin as a Swift package, from its `Package.swift`, and Xcode resolves
+    TSBackgroundFetch from
+    [`transistorsoft/transistor-background-fetch`](https://github.com/transistorsoft/transistor-background-fetch)
+    (4.2.0 or any later 4.x), so you get every release.
 
-Then run `npx cap sync ios`.
+    cordova-ios 8 still writes an `ios/Podfile` and runs `pod install` while any plugin declares pods, this one
+    included: it skips this plugin's TSBackgroundFetch pod. Leave the Podfile as it is.
+
+=== "cordova-ios 7 (CocoaPods)"
+
+    cordova-ios 7 and older build the plugin with CocoaPods, which stays on TSBackgroundFetch 4.2.1, the last version
+    on CocoaPods trunk. Move to cordova-ios 8 for later versions: cordova-ios 7 apps built with Xcode 27 also crash at
+    launch (*UIScene life cycle is required for apps built with this SDK*).
+
+    ```bash
+    cordova platform remove ios
+    cordova platform add ios@8
+    ```
+
+### In a Capacitor app
+
+This plugin also runs in a Capacitor app, though Capacitor apps have their own plugin,
+[`@transistorsoft/capacitor-background-fetch`](../capacitor/setup.md). Capacitor builds it with your app's package
+manager:
+
+=== "Swift Package Manager (SPM)"
+
+    Nothing to add: Swift Package Manager is the default for new apps since Capacitor 8 (`ios/App/CapApp-SPM/`, no
+    `Podfile`).
+
+=== "CocoaPods"
+
+    If your app uses CocoaPods (it has an `ios/App/Podfile`), add Transistor Software's specs repo and CocoaPods
+    trunk at the top of `ios/App/Podfile`:
+
+    {{> ios-podfile-specs-source.md}}
+
+    Then run `npx cap sync ios`.
 
 ### One package manager
 
